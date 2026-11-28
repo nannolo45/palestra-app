@@ -14,7 +14,7 @@ import { gymView } from './views/gym.js';
 import { historyView, sessionView } from './views/history.js';
 import { settingsView } from './views/settings.js';
 import { plansView, planView } from './views/plans.js';
-import { importView } from './views/import.js';
+import { importView, importIncoming } from './views/import.js';
 import { initWorkout, startView, workoutView, hasActive, activeWorkout, leaveWorkoutScreens, tryView, miniBar, miniTick } from './views/workout.js';
 import { refreshEstimates } from './data.js';
 import { refreshActiveWeek } from './plans.js';
@@ -22,6 +22,7 @@ import { applyTheme, setWorkoutMode } from './theme.js';
 import { loadPhotos } from './photos.js';
 import { picturesView } from './views/pictures.js';
 import { esc } from './ui/format.js';
+import { toast } from './ui/dialogs.js';
 import { icon } from './ui/icons.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -156,6 +157,19 @@ function initTrainSwipe() {
 
 // ---- start ----
 
+/** The text in ?text= (and ?title=, ?url=, which some apps use instead), taken out of the address. */
+function takeIncoming() {
+  const q = new URLSearchParams(location.search);
+  const text = [q.get('text'), q.get('url')].filter(Boolean).join('\n').trim();
+  if (!q.has('text') && !q.has('title') && !q.has('url')) {
+    // the app may reload itself right away (a new version taking over): the text waits in sessionStorage
+    try { return sessionStorage.getItem('palestra-incoming') || ''; } catch { return ''; }
+  }
+  history.replaceState(null, '', location.pathname + location.hash);
+  try { if (text) sessionStorage.setItem('palestra-incoming', text); } catch { /* private mode */ }
+  return text;
+}
+
 async function init() {
   await load();
   applyTheme();
@@ -181,8 +195,11 @@ async function init() {
   window.addEventListener('online', () => syncNow());
   // an A/B workout: on a new week, Everyday gets that week's days
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { refreshActiveWeek(); if (isConfigured() && !hasActive()) syncNow(); } });
+  // v36: a scheda or workout shared to Palestra (share menu, or a link with ?text=): open it in Importa
+  const incoming = takeIncoming();
+  if (incoming && importIncoming(incoming)) { location.hash = '#/import'; setTimeout(() => toast(t('sharedIn')), 300); }
   // A workout left running: go back to it.
-  if (hasActive() && !location.hash.startsWith('#/workout') && !location.hash.startsWith('#/start')) location.hash = '#/workout';
+  else if (hasActive() && !location.hash.startsWith('#/workout') && !location.hash.startsWith('#/start')) location.hash = '#/workout';
   refreshActiveWeek();
   render();
   refreshEstimates();

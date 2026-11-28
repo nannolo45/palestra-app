@@ -1288,6 +1288,26 @@ function check(cond, msg) { if (cond) console.log(`  ok  ${msg}`); else { failur
   await page.waitForSelector('.summary');
   { const n = await page.evaluate(async () => { const s = (await import('/js/store.js')).live('sessions').find((x) => x.routineId === 'v34r'); return s.sets.map((x) => x.exerciseId).join(','); }); check(n === 'v34a,v34a,v34c,v34b', `the session has what was done, in the order done (${n})`); }
 
+  // ---- v36: share in, share out ----
+  console.log('v36');
+  const v36Text = 'SCHEDA: V36 Gambe\nAffondi con manubri (manubri) 3x10-12 12 kg ultima a cedimento rec 1:30\nLeg extension (macchina) 3x12-15 35 kg cedimento rec 1:30\n';
+  await page.goto(`${base}?text=${encodeURIComponent(v36Text)}`);
+  await page.waitForSelector('[data-action=do-import]');
+  check(page.url().endsWith('#/import') && !page.url().includes('text='), `text shared to Palestra opens Importa, already read (${page.url()})`);
+  await page.click('[data-action=do-import]'); await page.waitForTimeout(200);
+  { const id = await page.evaluate(async () => (await import('/js/store.js')).live('routines').find((r) => r.name === 'V36 Gambe')?.id);
+    check(Boolean(id), 'and imports it as a scheda');
+    await page.goto(`${base}#/routine/${id}`); await page.waitForSelector('[data-action=share-routine]'); }
+  for (const [w, h] of [[360, 640], [412, 915]]) {
+    await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(100);
+    const r = await page.evaluate(() => { const row = [...document.querySelectorAll('.card-row.static')].find((x) => x.textContent.includes('Affondi')); const a = row.querySelector('.row-title').getBoundingClientRect(); const b = row.querySelector('.row-end b').getBoundingClientRect(); return { overlap: Math.round(a.right - b.left), wide: document.documentElement.scrollWidth - innerWidth }; });
+    check(r.overlap <= 0 && r.wide <= 0, `v36: a long name and its sets don't overlap at ${w}px (${JSON.stringify(r)})`);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  { const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 3000 }).catch(() => null), page.click('[data-action=share-routine]')]);
+    const txt = dl ? fs.readFileSync(await dl.path(), 'utf8') : '';
+    check(txt.startsWith('SCHEDA: V36 Gambe\n') && txt.includes('ultima a cedimento'), `Condividi without a share menu saves the scheda as text (${dl && dl.suggestedFilename()})`); }
+
   check(errors.length === 0, `no errors in the page${errors.length ? `: ${errors.join(' | ')}` : ''}`);
   await browser.close();
   srv.close();

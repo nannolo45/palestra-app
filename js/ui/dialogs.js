@@ -98,3 +98,22 @@ export function closeOnTapOutside(el, keep, onClose) {
   };
   setTimeout(() => document.addEventListener('click', off, true), 0);
 }
+
+/**
+ * v36: share a scheda or a workout as text (WhatsApp, mail, notes…), so it can be pasted into Importa or sent to
+ * Palestra from the share menu. Without a share menu (desktop): copied, and saved as a .txt file.
+ */
+export async function shareText({ title, text }) {
+  if (navigator.share) {
+    try { await navigator.share({ title, text }); return 'shared'; } catch (e) { if (e && e.name === 'AbortError') return 'cancelled'; }
+  }
+  let copied = false;
+  try { await navigator.clipboard.writeText(text); copied = true; } catch { /* no clipboard */ }
+  const file = new File([text], `${String(title || '').replace(/[^\p{L}\p{N} ._-]+/gu, '').trim() || 'palestra'}.txt`, { type: 'text/plain' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(file); a.download = file.name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast(t(copied ? 'sharedCopied' : 'sharedSaved'));
+  return copied ? 'copied' : 'saved';
+}

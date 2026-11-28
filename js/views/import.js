@@ -79,6 +79,7 @@ export function importView(query = {}) {
   if (st.result) {
     return {
       html: preview(),
+      leave: () => forgetIncoming(),
       bind(view) {
         view.querySelectorAll('[data-action=back-edit]').forEach((b) => b.addEventListener('click', () => { st.result = null; st.src = 'paste'; rerender(); }));
         view.querySelector('[name=asPlan]')?.addEventListener('change', (e) => { st.asPlan = e.target.checked; rerender(); });
@@ -86,6 +87,7 @@ export function importView(query = {}) {
         view.querySelector('[name=makeActive]')?.addEventListener('change', (e) => { st.makeActive = e.target.checked; });
         view.querySelector('[data-action=do-import]').addEventListener('click', () => {
           const { data } = st.result;
+          forgetIncoming();
           for (const r of data.routines) for (const it of r.items) delete it._line;
           const target = st.plan && get('plans', st.plan);
           const into = st.into && get('routines', st.into);
@@ -148,8 +150,21 @@ export function importView(query = {}) {
         read(text);
       });
     },
-    leave() { if (!st.result) st.error = ''; },
+    leave() { if (!st.result) st.error = ''; forgetIncoming(); },
   };
+}
+
+/**
+ * v36: text sent to Palestra from the share menu (or a link with ?text=): straight to Importa, already read.
+ * Returns false when it isn't something Palestra can import (then nothing changes).
+ */
+const forgetIncoming = () => { try { sessionStorage.removeItem('palestra-incoming'); } catch { /* private mode */ } };
+
+export function importIncoming(text) {
+  const res = parseImport(text);
+  if (res.error) { forgetIncoming(); return false; }
+  Object.assign(st, { key: '||', for: null, plan: null, into: null, src: 'paste', text: String(text), error: '', result: res, update: false, asPlan: true, makeActive: false });
+  return true;
 }
 
 export function importReset() { Object.assign(st, { text: '', result: null, error: '' }); }

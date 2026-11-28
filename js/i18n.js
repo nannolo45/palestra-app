@@ -694,6 +694,15 @@ Object.assign(en, {
   skipAndFinish: (n) => (n === 1 ? 'Skip it and finish' : 'Skip them and finish'),
 });
 
+Object.assign(it, {
+  share: 'Condividi', sharedCopied: 'Copiato e salvato come .txt: incollalo in Importa', sharedSaved: 'Salvato come .txt: aprilo da Importa',
+  sharedIn: 'Ricevuto: controlla e importa',
+});
+Object.assign(en, {
+  share: 'Share', sharedCopied: 'Copied and saved as .txt: paste it into Import', sharedSaved: 'Saved as .txt: open it from Import',
+  sharedIn: 'Received: check it and import',
+});
+
 export const DICTS = { it, en };
 
 export function getLang() {

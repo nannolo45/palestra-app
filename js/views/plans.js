@@ -4,7 +4,7 @@ import { t } from '../i18n.js';
 import { esc, minText, shortDate } from '../ui/format.js';
 import { icon } from '../ui/icons.js';
 import { backLink, empty, trainHead } from '../ui/parts.js';
-import { openSheet, askConfirm, toast, chooseHowToCreate } from '../ui/dialogs.js';
+import { openSheet, askConfirm, toast, chooseHowToCreate, shareText } from '../ui/dialogs.js';
 import { routines, routineMinutes, lastDone } from '../data.js';
 import { isWide } from '../shell.js';
 import { gyms, gymById, gymName, routineGymId, missingIn } from '../gyms.js';
@@ -141,7 +141,7 @@ function weekPane(p) {
     ${act ? `<span class="badge-active">${esc(t('activeBadge'))}</span>` : ''}
     <h2 class="pane-title">${esc(p.name)}</h2>
     <p class="muted">${esc(`${t('nDays', days.length)} · ${minText(planMinutes(p))} ${t('perWeek')} · ${sinceText(p)}`)}</p>
-    <div class="pane-acts">${act ? '' : `<button type="button" class="btn primary small" data-pane-m="activate|${esc(p.id)}">${esc(t('makeActive'))}</button>`}<a class="btn small" href="#/plan/${encodeURIComponent(p.id)}">${icon('pencil', 16)}${esc(t('edit'))}</a><button type="button" class="btn small" data-pane-m="duplicate|${esc(p.id)}">${esc(t('duplicate'))}</button><button type="button" class="btn small" data-pane-m="export|${esc(p.id)}">${esc(t('exportText'))}</button></div>
+    <div class="pane-acts">${act ? '' : `<button type="button" class="btn primary small" data-pane-m="activate|${esc(p.id)}">${esc(t('makeActive'))}</button>`}<a class="btn small" href="#/plan/${encodeURIComponent(p.id)}">${icon('pencil', 16)}${esc(t('edit'))}</a><button type="button" class="btn small" data-pane-m="duplicate|${esc(p.id)}">${esc(t('duplicate'))}</button><button type="button" class="btn small" data-pane-m="export|${esc(p.id)}">${icon('share', 16)}${esc(t('share'))}</button></div>
     ${mode === 'rotation' ? '' : `${mode === 'ab' ? `<h3 class="section-title">${esc(t('weekAB', abWeek(p)))}</h3>` : ''}<div class="wk-grid">${names.map((n, w) => { const ds = days.filter((d) => d.weekday === w); return `<div class="wk-col${ds.length ? ' has' : ''}"><b>${esc(n)}</b>${ds.length ? ds.map(cell).join('') : `<span class="muted small">${esc(t('restDay'))}</span>`}</div>`; }).join('')}</div>`}
     ${free.length ? `<h3 class="section-title">${esc(t(mode === 'rotation' ? 'rotOrder' : 'anyDayTitle'))}</h3><div class="wk-free">${free.map(cell).join('')}</div>` : ''}
   </div>`;
@@ -153,17 +153,9 @@ function duplicatePlan(id) {
   location.hash = `#/plan/${encodeURIComponent(copy.id)}`;
 }
 
-async function exportPlan(id) {
+function exportPlan(id) {
   const cur = get('plans', id);
-  const text = planToText(cur);
-  const file = new File([text], `${cur.name.replace(/[^\p{L}\p{N} ._-]+/gu, '').trim() || 'workout'}.txt`, { type: 'text/plain' });
-  if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: cur.name }); return; } catch { /* cancelled: fall back to a download */ }
-  }
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(file); a.download = file.name;
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  if (cur) shareText({ title: cur.name, text: planToText(cur) });
 }
 
 async function deletePlan(id, stay = false) {
@@ -181,7 +173,7 @@ function planMenu(anchor, id) {
   const m = document.createElement('div');
   m.className = 'kit-menu';
   m.setAttribute('role', 'menu');
-  m.innerHTML = [['activate', t('makeActive')], ['open', t('open')], ['duplicate', t('duplicate')], ['export', t('exportText')], ['delete', t('delete')]]
+  m.innerHTML = [['activate', t('makeActive')], ['open', t('open')], ['duplicate', t('duplicate')], ['export', t('share')], ['delete', t('delete')]]
     .map(([k, l]) => `<button type="button" role="menuitem" data-m="${k}" class="${k === 'delete' ? 'danger' : ''}">${esc(l)}</button>`).join('');
   const r = anchor.getBoundingClientRect();
   m.style.top = `${r.bottom + window.scrollY + 4}px`;
@@ -314,7 +306,7 @@ export function planView(id) {
       <div class="kv"><span>${esc(t(mode === 'rotation' ? 'rotOrder' : 'perWeekLabel'))}</span><b>${esc(`${t('nDays', planDays(p).length)} · ${minText(planMinutes(p))}`)}</b></div>
       <div class="kv"><span>${esc(t('autoIncrease'))}</span><b>${esc(t('onNofM', all.filter((x) => x.r.autoIncrease).length, all.length))}</b></div>
     </div>
-    <div class="two"><button type="button" class="btn" data-action="duplicate">${esc(t('duplicate'))}</button><button type="button" class="btn" data-action="export">${esc(t('exportTxt'))}</button></div>
+    <div class="two"><button type="button" class="btn" data-action="duplicate">${esc(t('duplicate'))}</button><button type="button" class="btn" data-action="export">${icon('share', 18)}${esc(t('share'))}</button></div>
     <button type="button" class="btn danger-text wide" data-action="delete">${esc(t('deletePlan'))}</button>`;
   return {
     html,

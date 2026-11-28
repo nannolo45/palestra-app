@@ -1369,3 +1369,14 @@ a.ax-row { text-decoration: none; }
 .w-edge.r, .w-screen.fit .w-edge.r { left: auto; right: 0; }
 /* an exercise put off: greyed, in its place */
 .w-progress .later { background: repeating-linear-gradient(90deg, var(--d-muted) 0 4px, transparent 4px 7px); opacity: .8; }
+
+/* ---- v36 ---- */
+/* the scheda page: the right column can't take the name's room (it overlapped "Affondi con manubri") */
+.card-row.static .row-end { flex-shrink: 1; min-width: 0; max-width: 56%; }
+.card-row.static .row-title { overflow-wrap: break-word; }
+.row-end .fail-w { color: var(--ink); font-weight: 600; }
+/* the import preview: rows keep their side padding, and long sets ("· a cedimento") wrap instead of running off */
+.imp-day .imp-row { padding: 9px 14px; }
+.imp-day .imp-row .row-text { flex: 1 1 40%; min-width: 0; }
+.imp-day .imp-row > .muted.nowrap { white-space: normal; text-align: right; min-width: 0; flex: 0 1 auto; }
+.imp-day .imp-row > .imp-tag { flex: 0 0 auto; }

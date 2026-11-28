@@ -217,24 +217,36 @@ export function planToText(plan) {
     // a scheda on more than one day: its exercises once, the first time
     if (seen.has(r.id)) continue;
     seen.add(r.id);
-    for (const it of r.items || []) {
-      const ex = get('exercises', it.exerciseId);
-      if (!ex) continue;
-      let line = ex.name;
-      if (ex.type === 'cardio') {
-        const ms = measuresFor(ex, machineOf(ex));
-        line += ` ${it.targets?.duration ?? 10} min`;
-        for (const m of ms) if (m.key !== 'duration' && it.targets?.[m.key] != null && MEASURE_TXT[m.key]) line += ` ${MEASURE_TXT[m.key](it.targets[m.key])}`;
-      } else {
-        if (ex.type === 'weights' && ex.equipment) line += ` (${EQ_TXT[ex.equipment]})`;
-        line += ` ${setsImportText(it, ex.type === 'weights')}`;
-        if (it.rest != null) line += ` rec ${restText(it.rest)}`;
-      }
-      lines.push(line);
-      if (ex.notes) for (const n of String(ex.notes).split('\n')) if (n.trim()) lines.push(`- ${n.trim()}`);
-    }
+    lines.push(...itemLines(r));
   }
   return `${lines.join('\n')}\n`;
+}
+
+/** A scheda's exercises as import lines (with each exercise's notes as "- " lines). */
+function itemLines(r) {
+  const lines = [];
+  for (const it of r.items || []) {
+    const ex = get('exercises', it.exerciseId);
+    if (!ex) continue;
+    let line = ex.name;
+    if (ex.type === 'cardio') {
+      const ms = measuresFor(ex, machineOf(ex));
+      line += ` ${it.targets?.duration ?? 10} min`;
+      for (const m of ms) if (m.key !== 'duration' && it.targets?.[m.key] != null && MEASURE_TXT[m.key]) line += ` ${MEASURE_TXT[m.key](it.targets[m.key])}`;
+    } else {
+      if (ex.type === 'weights' && ex.equipment) line += ` (${EQ_TXT[ex.equipment]})`;
+      line += ` ${setsImportText(it, ex.type === 'weights')}`;
+      if (it.rest != null) line += ` rec ${restText(it.rest)}`;
+    }
+    lines.push(line);
+    if (ex.notes) for (const n of String(ex.notes).split('\n')) if (n.trim()) lines.push(`- ${n.trim()}`);
+  }
+  return lines;
+}
+
+/** v36: one scheda as text, in the import format (it imports as a scheda on its own). */
+export function routineToText(r) {
+  return `${[`SCHEDA: ${r.name}`, ...itemLines(r)].join('\n')}\n`;
 }
 
 const MEASURE_TXT = {

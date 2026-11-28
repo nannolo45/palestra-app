@@ -9,14 +9,14 @@ import { t, getLang } from '../i18n.js';
 import { esc, fmtNum, restText, minText, shortDate, timeOfDay, weekdayShort } from '../ui/format.js';
 import { icon } from '../ui/icons.js';
 import { backLink, stepper, bindSteppers, stepVal, toggle, empty, exTag, segmented, trainHead } from '../ui/parts.js';
-import { openSheet, askConfirm, toast, chooseHowToCreate } from '../ui/dialogs.js';
+import { openSheet, askConfirm, toast, chooseHowToCreate, shareText } from '../ui/dialogs.js';
 import { isWide } from '../shell.js';
 import {
   routines, exercises, routineMinutes, refreshEstimates, lastDone, whereText, placeOf, machineOf, training, measureLabel, typeLabel, places, sessions, bodyPrefs,
 } from '../data.js';
 import { plannedAhead, measuresFor, defaultTargets, setsText, setsOf, setPlan, itemFromRows, variedSets, suggestWeight } from '../model.js';
 import { thumbOf, openViewer } from './pictures.js';
-import { activeInfo, allDays, plans, plansWith, savePlan } from '../plans.js';
+import { activeInfo, allDays, plans, plansWith, savePlan, routineToText } from '../plans.js';
 import { listKit, colorOf } from '../ui/listkit.js';
 
 const rerender = () => window.dispatchEvent(new CustomEvent('palestra:render'));
@@ -29,6 +29,9 @@ function itemPlan(it, ex) {
   }
   return `${setsText(it, ex.type === 'weights')}${it.failure ? ` · ${t(it.failure === 'last' ? 'failureLastShort' : 'failureShort')}` : ''}`;
 }
+
+/** v36: the scheda page's right column: sets and kg big, "a cedimento" on a line of its own (it squeezed the name). */
+const failureLine = (it, ex) => (ex.type !== 'cardio' && it.failure ? `<small class="fail-w">${esc(t(it.failure === 'last' ? 'failureLastShort' : 'failureShort'))}</small>` : '');
 
 export function plannedFor(routineId) {
   return plannedAhead(pref('planned', [])).filter((p) => p.routineId === routineId);
@@ -171,7 +174,7 @@ export function routineView(id, { pane = false } = {}) {
       ${miss ? `<span class="warn-line">${icon('alert', 13)}${esc(t('needsAt', t(`eqk_${miss.need}`), gymName(gym)))}</span>` : ''}
       ${standIn ? `<button type="button" class="link-btn small" data-unalt="${esc(r.id)}|${ix}|${esc(gid)}">${esc(t('backToOrig', orig.name))}</button>` : ''}
       ${ex.notes ? `<span class="row-note">${icon('pencil', 12)}<span>${esc(ex.notes)}</span></span>` : ''}</span>
-      <span class="row-end"><b>${esc(itemPlan(it, ex))}</b>${ex.type !== 'cardio' ? `<small>${esc(t('restShort', restText(it.rest ?? training().rest)))}</small>` : ''}${lt ? `<small class="last-w">${esc(`${t('lastWeight')} ${lt}`)}</small>` : ''}</span>
+      <span class="row-end"><b>${esc(ex.type === 'cardio' ? itemPlan(it, ex) : setsText(it, ex.type === 'weights'))}</b>${failureLine(it, ex)}${ex.type !== 'cardio' ? `<small>${esc(t('restShort', restText(it.rest ?? training().rest)))}</small>` : ''}${lt ? `<small class="last-w">${esc(`${t('lastWeight')} ${lt}`)}</small>` : ''}</span>
     </div>${alts}`;
   }).join('');
   const gq = gs.length > 1 ? `?gym=${encodeURIComponent(gid)}` : '';
@@ -195,7 +198,7 @@ export function routineView(id, { pane = false } = {}) {
     ${whereRow}
     ${items.length ? `<div class="stack tight">${list}</div>` : empty(t('esItemsTitle'), t('esItemsText'), `<a class="btn primary" href="#/routine/${rid}/edit">${esc(t('addExercise'))}</a>`)}
     <button type="button" class="btn wide" data-action="duplicate-to" data-id="${esc(r.id)}">${icon('copy', 18)}${esc(t('duplicateTo'))}</button>
-    ${items.length ? `<a class="btn wide" href="#/try/${rid}${gq}">${icon('eye', 18)}${esc(t('tryIt'))}</a>` : ''}
+    ${items.length ? `<div class="two"><a class="btn" href="#/try/${rid}${gq}">${icon('eye', 18)}${esc(t('tryIt'))}</a><button type="button" class="btn" data-action="share-routine" data-id="${esc(r.id)}">${icon('share', 18)}${esc(t('share'))}</button></div>` : ''}
     ${items.length ? `<div class="${pane ? 'pane-cta' : 'sticky-cta'}"><a class="btn yellow big" href="#/start/${rid}${gq}">${icon('play', 18)}${esc(t('start'))}</a></div>` : ''}`;
   return { html, bind: bindRoutineActions };
 }
@@ -228,6 +231,7 @@ function bindRoutineActions(view) {
   }));
   view.querySelectorAll('[data-viewer]').forEach((b) => b.addEventListener('click', () => { const ex = get('exercises', b.dataset.viewer); if (ex) openViewer(ex); }));
   view.querySelectorAll('[data-action=duplicate-to]').forEach((b) => b.addEventListener('click', () => duplicateTo(b.dataset.id)));
+  view.querySelectorAll('[data-action=share-routine]').forEach((b) => b.addEventListener('click', () => { const r = get('routines', b.dataset.id); if (r) shareText({ title: r.name, text: routineToText(r) }); }));
 }
 
 // ---- a gym without what an exercise needs (v26) ----
