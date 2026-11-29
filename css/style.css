@@ -1380,3 +1380,48 @@ a.ax-row { text-decoration: none; }
 .imp-day .imp-row .row-text { flex: 1 1 40%; min-width: 0; }
 .imp-day .imp-row > .muted.nowrap { white-space: normal; text-align: right; min-width: 0; flex: 0 1 auto; }
 .imp-day .imp-row > .imp-tag { flex: 0 0 auto; }
+
+/* ---- v37 ---- */
+/* the workout on a phone: a scheda is a card in its day, with a handle to drag it (a finger too) */
+.wb-hint-p { font-size: 14px; color: var(--muted); margin: 4px 0 6px; }
+.wb-card { display: flex; align-items: stretch; width: 100%; min-width: 0; border-radius: 12px; background: var(--card); border: 1px solid var(--line); }
+.wb-cbody { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; padding: 9px 4px 9px 12px; min-height: 48px; cursor: pointer; }
+.wb-cbody .dot, .ts-h .dot, .ts-row .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--c); flex: none; }
+.wb-cbody .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.wb-cbody .tx b { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wb-cbody .tx small { font-size: 13px; color: var(--muted); }
+.wb-ct { flex: none; font-size: 14px; font-weight: 600; color: var(--ink-2); }
+.wb-grip, .row-grip { flex: none; width: 40px; border: 0; background: none; color: var(--muted); display: flex; align-items: center; justify-content: center; cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; }
+.wb-row .wb-add { width: 100%; border: 1px dashed var(--line-strong); border-radius: 12px; padding: 8px 12px; min-height: 40px; }
+.dragging .wb-row { border-radius: 10px; }
+/* a placed scheda's sheet */
+.ts-h { display: flex; align-items: center; gap: 10px; }
+.ts-sub { margin: 2px 0 12px; font-size: 14px; }
+.ts-acts { margin: 0 0 4px; }
+.ts-acts { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
+.ts-acts .btn { gap: 6px; padding: 0 10px; white-space: nowrap; }
+.ts-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+.ts-day { height: 48px; border-radius: 11px; border: 1px solid var(--btn-line); background: none; color: var(--ink); font: inherit; font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer; padding: 0; }
+.ts-day.on { background: var(--yellow); border-color: var(--yellow); color: var(--on-yellow); }
+.ts-day i { width: 5px; height: 5px; border-radius: 50%; background: var(--c); }
+.ts-hint { margin: 6px 0 0; }
+.ts-scope { margin: 0 0 8px; }
+/* a scheda's page: tap an exercise for its sheet; its handle moves it */
+.card-row.static { position: relative; }
+.row-open { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.row-open::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+.card-row.static .thumb, .card-row.static .link-btn, .card-row.static .row-grip, .card-row.static .standin-tag { position: relative; z-index: 1; }
+.card-row.static .row-grip { width: 32px; margin: -12px -10px -12px 0; align-self: stretch; }
+.rv-hint { margin: 4px 0 2px; }
+.rv-drop { display: none; }
+.dragging .rv-drop { display: block; min-height: 34px; border: 1.5px dashed var(--line-strong); border-radius: 10px; }
+.dragging .rv-drop.hot { border-color: var(--yellow); border-style: solid; background: var(--tint); }
+.rv-add { margin-top: 4px; }
+.ts-sch { display: flex; flex-direction: column; gap: 6px; }
+.ts-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; padding: 8px 12px; border: 1px solid var(--btn-line); border-radius: 12px; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.ts-row b { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.ts-row small { font-size: 13px; color: var(--muted); white-space: nowrap; }
+.ts-row .ck { width: 22px; height: 22px; flex: none; border-radius: 6px; border: 1.5px solid var(--dash); display: flex; align-items: center; justify-content: center; color: transparent; }
+.ts-row.on { border-color: var(--yellow); background: var(--yellow-soft); }
+.ts-row.on .ck { background: var(--yellow); border-color: var(--yellow); color: var(--on-yellow); }
+.ts-row.more { border-style: dashed; color: var(--ink-2); }

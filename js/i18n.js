@@ -610,7 +610,7 @@ Object.assign(it, {
   weekdayLong: ['Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica'], removedX: (x) => `${x} tolta`, otherTime: 'Un altro orario', activeShort: 'Attivo',
   addX: (x) => `Aggiungi ${x}`, noneFound: 'Nessuno con questo nome.', alreadyIn: 'già nella scheda', fromCatalogue: 'Dal catalogo: gli esercizi comuni', pickOneOrMore: 'Scegline uno o più', addN: (n) => `Aggiungi ${n}`,
   newScheda2: 'Nuova scheda', aSchedaOn: (d) => `Una scheda ${d}`, inThisWorkout: 'In questo workout', otherSchede: 'Le altre', searchScheda: 'Cerca una scheda', noSchedaNamed: 'Nessuna scheda con questo nome.',
-  dayOn: ['a lunedì', 'a martedì', 'a mercoledì', 'a giovedì', 'a venerdì', 'a sabato', 'a domenica'], inTheLoop: 'nel giro', addToLoop: 'Scheda nel giro', restAddDay: 'riposo · aggiungi', moveTo: 'Sposta a', removeFromDay: (d) => `Togli da ${d}`, removeFromLoop: 'Togli dal giro', earlier: 'Prima', later: 'Dopo', addRest: '+ riposo', weekLetter: (w) => `settimana ${w ? 'B' : 'A'}`,
+  dayOn: ['a lunedì', 'a martedì', 'a mercoledì', 'a giovedì', 'a venerdì', 'a sabato', 'a domenica'], inTheLoop: 'nel giro', addToLoop: 'Scheda nel giro', restAddDay: 'Riposo · aggiungi una scheda', moveTo: 'Sposta a', removeFromDay: (d) => `Togli da ${d}`, removeFromLoop: 'Togli dal giro', earlier: 'Prima', later: 'Dopo', addRest: '+ riposo', weekLetter: (w) => `settimana ${w ? 'B' : 'A'}`,
 });
 Object.assign(en, {
   modeWeek: 'Weekly', modeAB: 'Alternate A · B', modeRot: 'Rotation', weekAB: (w) => `Week ${w ? 'B' : 'A'}`,
@@ -629,7 +629,7 @@ Object.assign(en, {
   weekdayLong: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'], removedX: (x) => `${x} removed`, otherTime: 'Another time', activeShort: 'Active',
   addX: (x) => `Add ${x}`, noneFound: 'None with that name.', alreadyIn: 'already in the routine', fromCatalogue: 'From the catalogue: common exercises', pickOneOrMore: 'Pick one or more', addN: (n) => `Add ${n}`,
   newScheda2: 'New routine', aSchedaOn: (d) => `A routine ${d}`, inThisWorkout: 'In this workout', otherSchede: 'Others', searchScheda: 'Search a routine', noSchedaNamed: 'No routine with that name.',
-  dayOn: ['on Monday', 'on Tuesday', 'on Wednesday', 'on Thursday', 'on Friday', 'on Saturday', 'on Sunday'], inTheLoop: 'in the loop', addToLoop: 'Routine in the loop', restAddDay: 'rest · add', moveTo: 'Move to', removeFromDay: (d) => `Remove from ${d}`, removeFromLoop: 'Remove from the loop', earlier: 'Earlier', later: 'Later', addRest: '+ rest', weekLetter: (w) => `week ${w ? 'B' : 'A'}`,
+  dayOn: ['on Monday', 'on Tuesday', 'on Wednesday', 'on Thursday', 'on Friday', 'on Saturday', 'on Sunday'], inTheLoop: 'in the loop', addToLoop: 'Routine in the loop', restAddDay: 'Rest · add a routine', moveTo: 'Move to', removeFromDay: (d) => `Remove from ${d}`, removeFromLoop: 'Remove from the loop', earlier: 'Earlier', later: 'Later', addRest: '+ rest', weekLetter: (w) => `week ${w ? 'B' : 'A'}`,
 });
 
 // v29: rest between sets like the circles; import: update or add as new
@@ -701,6 +701,38 @@ Object.assign(it, {
 Object.assign(en, {
   share: 'Share', sharedCopied: 'Copied and saved as .txt: paste it into Import', sharedSaved: 'Saved as .txt: open it from Import',
   sharedIn: 'Received: check it and import',
+});
+
+Object.assign(it, {
+  // v37: cambiare e mettere schede ed esercizi direttamente
+  swapScheda: 'Cambia scheda', swapSchedaSub: (n) => `Al posto di ${n}. Giorno e orario restano.`, onlyDay: (d) => `Solo ${d}`, allNDays: (n) => `Tutti i ${n} giorni`,
+  daysWord: 'Giorni', daysHintOne: 'Accendi un altro giorno per farla anche lì. Spegni questo per spostarla.', daysHintMany: (n) => `La fai ${n} volte a settimana. Spegni un giorno per toglierla da lì.`,
+  daysHintAB: (w) => `Giorni della ${w}.`, alreadyOn: (x) => `c'è già ${x}`,
+  removeFromWorkout: 'Togli dal workout', removedFromWorkout: (n) => `${n}: tolta dal workout`, swappedX: (a, b) => `${a} → ${b}`, movedToDay: (n, d) => `${n} → ${d}`,
+  dragToMove: (n) => `Trascina ${n}`, wbHintPhone: 'Tocca una scheda per cambiarla o metterla anche in altri giorni. Trascinala dalla maniglia per spostarla.',
+  wbHintRotPhone: 'Tocca una scheda per cambiarla, spostarla prima o dopo, o toglierla.',
+  swapExercise: 'Cambia esercizio', numbersWord: 'Numeri', inWhichSchede: 'In quali schede', thisOne: 'questa',
+  inSchedeHint: 'Spunta un\'altra scheda per farlo anche lì, con gli stessi numeri.', inSchedeHintMove: 'Togli la spunta qui per spostarlo nell\'altra. Stessi numeri in tutte.',
+  otherSchedaDots: 'Un\'altra scheda…', removeFromScheda: 'Togli dalla scheda', removedX: (x) => `${x}: tolto`, addedTo: (x, r) => `${x}: anche in ${r}`, removedFromR: (x, r) => `${x}: tolto da ${r}`, movedToR: (x, r) => `${x}: spostato in ${r}`,
+  swapExSub: (n) => `Al posto di ${n}. Serie, ripetizioni e recupero restano; il peso riparte dall'ultima volta.`, sameMusclesX: (m) => `Stessi muscoli · ${m}`, sameMuscles2: 'Stessi muscoli', theOthers: 'Gli altri', fromCatalog: 'Dal catalogo',
+  lastKg: (x) => `ultima ${x}`, neverDone: 'mai fatto', alsoIn: (x) => `anche in ${x}`, nowNth: (x, n) => `${x}: ora è il ${n}°`,
+  schedaHintTap: 'Tocca un esercizio per cambiarlo o metterlo in un\'altra scheda. Trascinalo dalla maniglia per spostarlo.',
+  hereEnd: 'Lascia qui, alla fine',
+});
+Object.assign(en, {
+  swapScheda: 'Swap routine', swapSchedaSub: (n) => `Instead of ${n}. Day and time stay.`, onlyDay: (d) => `Only ${d}`, allNDays: (n) => `All ${n} days`,
+  daysWord: 'Days', daysHintOne: 'Turn on another day to do it there too. Turn this one off to move it.', daysHintMany: (n) => `You do it ${n} times a week. Turn a day off to take it off that day.`,
+  daysHintAB: (w) => `Days of ${w}.`, alreadyOn: (x) => `${x} is already there`,
+  removeFromWorkout: 'Remove from the workout', removedFromWorkout: (n) => `${n}: removed from the workout`, swappedX: (a, b) => `${a} → ${b}`, movedToDay: (n, d) => `${n} → ${d}`,
+  dragToMove: (n) => `Drag ${n}`, wbHintPhone: 'Tap a routine to swap it or put it on other days too. Drag it by the handle to move it.',
+  wbHintRotPhone: 'Tap a routine to swap it, move it earlier or later, or remove it.',
+  swapExercise: 'Swap exercise', numbersWord: 'Numbers', inWhichSchede: 'In which routines', thisOne: 'this one',
+  inSchedeHint: 'Tick another routine to do it there too, with the same numbers.', inSchedeHintMove: 'Untick it here to move it to the other one. Same numbers in all.',
+  otherSchedaDots: 'Another routine…', removeFromScheda: 'Remove from the routine', removedX: (x) => `${x}: removed`, addedTo: (x, r) => `${x}: also in ${r}`, removedFromR: (x, r) => `${x}: removed from ${r}`, movedToR: (x, r) => `${x}: moved to ${r}`,
+  swapExSub: (n) => `Instead of ${n}. Sets, reps and rest stay; the weight starts from last time.`, sameMusclesX: (m) => `Same muscles · ${m}`, sameMuscles2: 'Same muscles', theOthers: 'The others', fromCatalog: 'From the catalogue',
+  lastKg: (x) => `last ${x}`, neverDone: 'never done', alsoIn: (x) => `also in ${x}`, nowNth: (x, n) => `${x}: now number ${n}`,
+  schedaHintTap: 'Tap an exercise to swap it or put it in another routine. Drag it by the handle to move it.',
+  hereEnd: 'Drop here, at the end',
 });
 
 export const DICTS = { it, en };

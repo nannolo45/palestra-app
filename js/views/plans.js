@@ -176,9 +176,15 @@ function planMenu(anchor, id) {
   m.innerHTML = [['activate', t('makeActive')], ['open', t('open')], ['duplicate', t('duplicate')], ['export', t('share')], ['delete', t('delete')]]
     .map(([k, l]) => `<button type="button" role="menuitem" data-m="${k}" class="${k === 'delete' ? 'danger' : ''}">${esc(l)}</button>`).join('');
   const r = anchor.getBoundingClientRect();
-  m.style.top = `${r.bottom + window.scrollY + 4}px`;
   m.style.right = `${Math.max(8, document.documentElement.clientWidth - r.right)}px`;
   document.body.appendChild(m);
+  // v37: with no room below (the bottom bar covers the end of the screen) it opens above the ⋯
+  const nav = document.querySelector('nav.tabs');
+  const navTop = nav ? nav.getBoundingClientRect().top : window.innerHeight;
+  const floor = navTop > window.innerHeight / 2 ? navTop : window.innerHeight;
+  const h = m.offsetHeight;
+  const below = r.bottom + 4 + h <= floor - 8;
+  m.style.top = `${(below || r.top - 4 - h < 8 ? r.bottom + 4 : r.top - 4 - h) + window.scrollY}px`;
   const close = () => { m.remove(); document.removeEventListener('pointerdown', off, true); };
   const off = (e) => { if (!m.contains(e.target)) close(); };
   setTimeout(() => document.addEventListener('pointerdown', off, true), 0);
@@ -254,10 +260,12 @@ export function planView(id) {
   // v28: a tile is tapped for its menu (time, move, remove); with a mouse it can also be dragged
   const tile = ({ d, i, r }, rot = false) => `<button type="button" class="wb-tile" style="--c:${colorR(r.id)}" data-tile="${i}" aria-haspopup="dialog">
       <b>${esc(r.name)}</b>${rot ? `<small>${routineMinutes(r)} min</small>` : `<span class="wb-tm${validTime(d.time) ? '' : ' none'}">${esc(validTime(d.time) ? d.time : `${routineMinutes(r)}′`)}</span>`}</button>`;
+  // v37: on a phone a scheda is a card in its day: tap it for its sheet, drag the handle to move it (finger too)
+  const card = ({ d, i, r }) => `<div class="wb-card" style="--c:${colorR(r.id)}"><button type="button" class="wb-cbody" data-tile="${i}" aria-haspopup="dialog"><span class="dot"></span><span class="tx"><b>${esc(r.name)}</b><small>${esc(`${t('nExercises', (r.items || []).length)} · ${routineMinutes(r)}′`)}</small></span>${validTime(d.time) ? `<span class="wb-ct">${esc(d.time)}</span>` : ''}</button><button type="button" class="wb-grip" data-grip="${i}" aria-label="${esc(t('dragToMove', r.name))}">${icon('grip', 18)}</button></div>`;
   const cell = (w, wd) => {
     const xs = all.filter(({ d }) => (mode !== 'ab' || (Number(d.week) || 0) === w) && (wd === 'x' ? !Number.isInteger(d.weekday) : d.weekday === wd))
       .sort((x, y) => (validTime(x.d.time) ? x.d.time : '99').localeCompare(validTime(y.d.time) ? y.d.time : '99'));
-    return { xs, html: xs.map((x) => tile(x)).join('') };
+    return { xs, html: xs.map((x) => (wide ? tile(x) : card(x))).join('') };
   };
   const addBtn = (w, wd, n) => `<button type="button" class="wb-add${n ? ' small' : ''}" data-add="${w}:${wd}" aria-label="${esc(t('aSchedaOn', t('dayOn')[wd]))}">${icon('plus', 14)}${n ? '' : `<span>${esc(t('restAddDay'))}</span>`}</button>`;
   // on a computer, the schede beside the board, to drag in
@@ -271,7 +279,7 @@ export function planView(id) {
   let board;
   if (mode === 'rotation') {
     const restSum = all.reduce((a, { d }) => a + (Number(d.restDays) || 0), 0);
-    board = `<div class="wb-rot"><span class="ch-end">${esc(t('rotStart'))}</span>
+    board = `${wide ? '' : `<p class="wb-hint-p">${esc(t('wbHintRotPhone'))}</p>`}<div class="wb-rot"><span class="ch-end">${esc(t('rotStart'))}</span>
       ${all.map((x, k) => `<div class="ch-drop" data-drop="rot:${k}"></div>${tile(x, true)}
         <div class="wb-link${Number(x.d.restDays) > 0 ? '' : ' plain'}"><button type="button" class="wb-rd" data-rd="${x.i}">${esc(Number(x.d.restDays) > 0 ? t('nRestDays', Number(x.d.restDays)) : t('addRest'))}</button></div>`).join('')}
       <div class="ch-drop" data-drop="rot:${all.length}"></div>
@@ -285,10 +293,11 @@ export function planView(id) {
     const w = mode === 'ab' ? viewWeek : 0;
     const todayWd = (new Date().getDay() + 6) % 7;
     board = `${mode === 'ab' ? `<div class="seg-mini wb-wsel" role="group">${[0, 1].map((k) => `<button type="button" class="${w === k ? 'on' : ''}" aria-pressed="${w === k}" data-wv="${k}">${esc(t('weekAB', k))}${k === thisWeek ? ` <small>(${esc(t('thisOneW'))})</small>` : ''}</button>`).join('')}</div>` : ''}
-      <div class="wb-rows">${names.map((n, wd) => { const c = cell(w, wd); return `<div class="wb-row${c.xs.length ? '' : ' empty'}${wd === todayWd && w === thisWeek ? ' today' : ''}" data-drop="day:${w}:${wd}"><b>${esc(n)}</b><div class="wb-its">${c.html}${addBtn(w, wd, c.xs.length)}</div></div>`; }).join('')}</div>`;
+      <p class="wb-hint-p">${esc(t('wbHintPhone'))}</p>
+      <div class="wb-rows">${names.map((n, wd) => { const c = cell(w, wd); return `<div class="wb-row${c.xs.length ? '' : ' empty'}${wd === todayWd && w === thisWeek ? ' today' : ''}" data-drop="day:${w}:${wd}"><b>${esc(n)}</b><div class="wb-its">${c.html}${c.xs.length ? '' : addBtn(w, wd, 0)}</div></div>`; }).join('')}</div>`;
   }
   if (mode !== 'rotation') {
-    board += `${free.length ? `<h3 class="section-title">${esc(t('anyDayTitle'))}</h3><div class="wb-row free" data-drop="day:${viewWeek}:x"><div class="wb-its">${free.map((x) => tile(x)).join('')}</div></div>` : ''}
+    board += `${free.length ? `<h3 class="section-title">${esc(t('anyDayTitle'))}</h3><div class="wb-row free" data-drop="day:${viewWeek}:x"><div class="wb-its">${free.map((x) => (wide ? tile(x) : card(x))).join('')}</div></div>` : ''}
       <p class="wb-sum">${weeks.map((w) => `${mode === 'ab' ? `${esc(t('weekAB', w))}: ` : ''}<b>${esc(t('wbWeekSum', count(w), minText(mins(w))))}</b>`).join(' · ')}${mode === 'ab' ? ` · ${esc(t('wbThisWeekIs', thisWeek))}` : ''}</p>`;
   }
   const html = `<header class="bar">${backLink('#/plans', t('crumb', t('tab_plans')))}<a class="bar-action strong" href="#/plans">${esc(t('done'))}</a></header>
@@ -351,6 +360,10 @@ function bindBuilder(view, id) {
     el.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'touch') startDrag(e, { kind: 'move', i: Number(el.dataset.tile) }, get('routines', cur().days[Number(el.dataset.tile)]?.routineId)?.name || '', root); });
     el.addEventListener('click', () => { if (!late()) tileMenu(id, Number(el.dataset.tile)); });
   });
+  root.querySelectorAll('[data-grip]').forEach((g) => {
+    const i = Number(g.dataset.grip);
+    g.addEventListener('pointerdown', (e) => startDrag(e, { kind: 'move', i }, get('routines', cur().days[i]?.routineId)?.name || '', root));
+  });
   root.querySelectorAll('[data-chip]').forEach((c) => {
     c.addEventListener('pointerdown', (e) => startDrag(e, { kind: 'new', routineId: c.dataset.chip }, get('routines', c.dataset.chip)?.name || '', root));
     c.addEventListener('click', () => { if (!late() && mode() === 'rotation') saveDays(id, [...days(), { routineId: c.dataset.chip, weekday: null }]); });
@@ -370,7 +383,13 @@ function bindBuilder(view, id) {
     if (k === 'day') {
       const w = Number(a); const wd = b === 'x' ? null : Number(b);
       if (p.kind === 'new') { placeDay(id, p.routineId, w, wd); return; }
-      if (p.kind === 'move') { ds[p.i] = { ...ds[p.i], weekday: wd, ...(mode() === 'ab' ? { week: w } : {}) }; saveDays(id, ds); }
+      if (p.kind === 'move') {
+        const before = cur(); const was = ds[p.i];
+        if (was.weekday === wd && (mode() !== 'ab' || (Number(was.week) || 0) === w)) return;
+        ds[p.i] = { ...was, weekday: wd, ...(mode() === 'ab' ? { week: w } : {}) }; saveDays(id, ds);
+        const r = get('routines', was.routineId);
+        if (r && Number.isInteger(wd)) toast(t('movedToDay', r.name, t('weekdayLong')[wd].toLowerCase()), { undo: () => { savePlan(before); rerender(); } });
+      }
       return;
     }
     if (k === 'rot') {
@@ -392,7 +411,7 @@ function placeDay(planId, routineId, w, wd) {
 }
 
 /** v28: the + of a day (or of the loop): the schede, this workout's first, then by workout, with a search. */
-async function pickScheda(planId, target) {
+async function pickScheda(planId, target, swap = null) {
   const p = get('plans', planId);
   const [w, wd] = target === 'rot' ? [0, null] : target.split(':').map(Number);
   const where = target === 'rot' ? t('inTheLoop') : `${t('dayOn')[wd]}${planMode(p) === 'ab' ? ` (${t('weekLetter', w)})` : ''}`;
@@ -405,70 +424,154 @@ async function pickScheda(planId, target) {
     if (rs.length) groups.push([o.name, rs]);
   }
   groups.push([t('otherSchede'), routines().filter((r) => !seen.has(r.id))]);
+  let all = false; // v37, swapping a scheda on several days: only this day, or all of them
   const body = (q) => {
-    const gs = groups.map(([g, rs]) => [g, rs.filter((r) => !q || r.name.toLowerCase().includes(q))]).filter(([, rs]) => rs.length);
+    const gs = groups.map(([g, rs]) => [g, rs.filter((r) => (!swap || r.id !== swap.exclude) && (!q || r.name.toLowerCase().includes(q)))]).filter(([, rs]) => rs.length);
     return gs.map(([g, rs]) => `<div class="ax-gh static">${esc(g)} <small>${rs.length}</small></div><div class="ax-list">${rs.map((r) => `<button type="button" class="ax-row" data-pick="${esc(r.id)}" style="--c:${colorR(r.id)}"><span class="dot"></span><span class="tx"><b>${esc(r.name)}</b></span><span class="mn">${routineMinutes(r)} min</span></button>`).join('')}</div>`).join('')
       || `<p class="muted">${esc(t('noSchedaNamed'))}</p>`;
   };
-  const html = `<h2>${esc(t('aSchedaOn', where))}</h2>
+  const html = `${swap ? `<h2>${esc(swap.title)}</h2><p class="muted ts-sub">${esc(swap.sub)}</p>
+    ${swap.scope ? `<div class="seg-mini ts-scope" role="radiogroup">${swap.scope.map((l, k) => `<button type="button" role="radio" aria-checked="${k === 0}" class="${k === 0 ? 'on' : ''}" data-scope="${k}">${esc(l)}</button>`).join('')}</div>` : ''}`
+    : `<h2>${esc(t('aSchedaOn', where))}</h2>`}
     <label class="search">${icon('search', 18)}<span class="sr">${esc(t('searchScheda'))}</span><input id="ps-q" type="search" placeholder="${esc(t('searchScheda'))}" autocomplete="off"></label>
     <div class="ax-body" data-ps-body>${body('')}</div>
     <div class="button-row"><button type="button" class="btn" data-new>${icon('plus', 16)}${esc(t('newScheda2'))}</button><button type="button" class="btn ghost" data-close>${esc(t('cancel'))}</button></div>`;
   const out = await openSheet(html, (form, close) => {
     form.querySelector('#ps-q').addEventListener('input', (e) => { form.querySelector('[data-ps-body]').innerHTML = body(e.target.value.trim().toLowerCase()); });
     form.addEventListener('click', (e) => {
+      const sc = e.target.closest('[data-scope]');
+      if (sc) { all = sc.dataset.scope === '1'; form.querySelectorAll('[data-scope]').forEach((b) => { const on = b === sc; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }); return; }
       const r = e.target.closest('[data-pick]'); if (r) { close({ id: r.dataset.pick }); return; }
       if (e.target.closest('[data-new]')) close({ fresh: true });
     });
   });
-  if (!out) return;
+  if (!out) return null;
   let rid = out.id;
   if (out.fresh) rid = upsert('routines', { id: uid(), name: t('newRoutineName'), items: [], autoIncrease: false, order: live('routines').length }).id;
+  if (swap) return { id: rid, all, fresh: !!out.fresh };
   placeDay(planId, rid, w, wd);
   if (out.fresh) location.hash = `#/routine/${encodeURIComponent(rid)}/edit`;
 }
 
-/** v28: a placed scheda: its time, another day, remove it (in a rotation: earlier, later, remove). */
+/**
+ * v37: a placed scheda. Week and A/B: Cambia scheda, Apri, the 7 days (on = done that day; turn another on = there too,
+ * turn this one off = moved), the time of all its days, Togli. Rotation: Cambia, earlier, later, open, remove.
+ * Changes are saved as they're tapped; the sheet stays open and redraws itself.
+ */
 async function tileMenu(planId, i) {
-  const p = get('plans', planId);
-  const d = p.days[i];
-  const r = get('routines', d?.routineId);
+  const p0 = get('plans', planId);
+  const d0 = p0.days[i];
+  const r = get('routines', d0?.routineId);
   if (!r) return;
-  const mode = planMode(p);
-  const names = t('weekdayLong');
-  const chip = (attr, on, label) => `<button type="button" class="kit-opt${on ? ' on' : ''}" aria-pressed="${on}" ${attr}>${esc(label)}</button>`;
-  const used = [...new Set(p.days.map((x) => x.time).filter(validTime))];
-  const times = [...new Set([...used, '07:30', '12:30', '18:00', '19:30'])].sort();
-  const html = mode === 'rotation'
-    ? `<h2>${esc(r.name)}</h2><div class="ax-list">
-      <button type="button" class="ax-row" data-m="up"><span class="tx"><b>↑ ${esc(t('earlier'))}</b></span></button><button type="button" class="ax-row" data-m="down"><span class="tx"><b>↓ ${esc(t('later'))}</b></span></button>
-      <a class="ax-row" href="#/routine/${encodeURIComponent(r.id)}" data-close><span class="tx"><b>${esc(t('open'))}</b></span></a>
+  const mode = planMode(p0);
+  const rid = r.id;
+  const wk = mode === 'ab' ? Number(d0.week) || 0 : 0;
+  const before = p0;
+  if (mode === 'rotation') {
+    const html = `<h2 class="ts-h"><span class="dot" style="--c:${colorR(rid)}"></span>${esc(r.name)}</h2>
+      <p class="muted ts-sub">${esc(`${t('nExercises', (r.items || []).length)} · ${routineMinutes(r)} min`)}</p>
+      <div class="two ts-acts"><button type="button" class="btn yellow" data-m="swap">${icon('swap', 18)}${esc(t('swapScheda'))}</button><a class="btn" href="#/routine/${encodeURIComponent(rid)}" data-close>${esc(t('open'))}</a></div>
+      <div class="ax-list" style="margin-top:12px"><button type="button" class="ax-row" data-m="up"><span class="tx"><b>↑ ${esc(t('earlier'))}</b></span></button><button type="button" class="ax-row" data-m="down"><span class="tx"><b>↓ ${esc(t('later'))}</b></span></button>
       <button type="button" class="ax-row danger" data-m="rm"><span class="tx"><b>${esc(t('removeFromLoop'))}</b></span></button></div>
-      <div class="button-row"><button type="button" class="btn ghost" data-close>${esc(t('close'))}</button></div>`
-    : `<h2>${esc(r.name)}</h2><p class="muted">${esc([Number.isInteger(d.weekday) ? names[d.weekday] : t('anyDayTitle'), mode === 'ab' ? t('weekAB', Number(d.week) || 0) : '', validTime(d.time) ? d.time : ''].filter(Boolean).join(' · '))}</p>
-      <div class="kit-sh">${esc(t('wbTime'))}</div><div class="kit-opts">${times.map((x) => chip(`data-t="${x}"`, d.time === x, x)).join('')}${chip('data-t=""', !validTime(d.time), t('noTime'))}</div>
-      <label class="wb-other-time"><span>${esc(t('otherTime'))}</span><input type="time" name="time" value="${esc(validTime(d.time) ? d.time : '')}"></label>
-      <div class="kit-sh">${esc(t('moveTo'))}</div><div class="kit-opts">${t('weekdayShort').map((n, k) => chip(`data-d="${k}"`, d.weekday === k, n)).join('')}</div>
-      ${mode === 'ab' ? `<div class="kit-opts">${[0, 1].map((k) => chip(`data-w="${k}"`, (Number(d.week) || 0) === k, t('weekAB', k))).join('')}</div>` : ''}
-      <div class="ax-list" style="margin-top:14px"><a class="ax-row" href="#/routine/${encodeURIComponent(r.id)}" data-close><span class="tx"><b>${esc(t('open'))}</b></span></a><button type="button" class="ax-row danger" data-m="rm"><span class="tx"><b>${esc(t('removeFromDay', Number.isInteger(d.weekday) ? t('weekdayShort')[d.weekday] : t('anyDayTitle')))}</b></span></button></div>
       <div class="button-row"><button type="button" class="btn ghost" data-close>${esc(t('close'))}</button></div>`;
-  const out = await openSheet(html, (form, close) => {
+    const out = await openSheet(html, (form, close) => form.addEventListener('click', (e) => { const b = e.target.closest('[data-m]'); if (b) close(b.dataset.m); }));
+    if (!out) return;
+    const ds = get('plans', planId).days.map((x) => ({ ...x }));
+    if (out === 'swap') { await swapScheda(planId, { routineId: rid, index: i }); return; }
+    if (out === 'rm') { ds.splice(i, 1); saveDays(planId, ds); toast(t('removedX', r.name), { undo: () => { savePlan(before); rerender(); } }); return; }
+    const j = out === 'up' ? i - 1 : i + 1; if (j < 0 || j >= ds.length) return;
+    [ds[i], ds[j]] = [ds[j], ds[i]]; saveDays(planId, ds);
+    return;
+  }
+  const mine = (pl) => pl.days.filter((x) => x.routineId === rid && (mode !== 'ab' || (Number(x.week) || 0) === wk));
+  const body = () => {
+    const p = get('plans', planId);
+    const ms = mine(p);
+    const time = ms.map((x) => x.time).find(validTime) || '';
+    const used = [...new Set(p.days.map((x) => x.time).filter(validTime))];
+    const times = [...new Set([...used, '07:30', '12:30', '18:00', '19:30'])].sort();
+    const onDays = ms.map((x) => x.weekday).filter(Number.isInteger);
+    const chips = t('weekdayLetters').map((l, wd) => {
+      const on = onDays.includes(wd);
+      const other = p.days.find((x) => x.weekday === wd && x.routineId !== rid && (mode !== 'ab' || (Number(x.week) || 0) === wk));
+      const or = other && get('routines', other.routineId);
+      return `<button type="button" class="ts-day${on ? ' on' : ''}" aria-pressed="${on}" data-d="${wd}" aria-label="${esc(t('weekdayLong')[wd] + (or ? `, ${t('alreadyOn', or.name)}` : ''))}"><span>${esc(l)}</span><i style="--c:${or ? colorR(or.id) : 'transparent'}"></i></button>`;
+    }).join('');
+    const chip = (attr, on, label) => `<button type="button" class="kit-opt${on ? ' on' : ''}" aria-pressed="${on}" ${attr}>${esc(label)}</button>`;
+    const where = ms.map((x) => (Number.isInteger(x.weekday) ? t('weekdayLong')[x.weekday].toLowerCase() : t('anyDayTitle'))).join(', ');
+    return `<h2 class="ts-h"><span class="dot" style="--c:${colorR(rid)}"></span>${esc(r.name)}</h2>
+      <p class="muted ts-sub">${esc([`${t('nExercises', (r.items || []).length)} · ${routineMinutes(r)} min`, where].filter(Boolean).join(' · '))}</p>
+      <div class="two ts-acts"><button type="button" class="btn yellow" data-m="swap">${icon('swap', 18)}${esc(t('swapScheda'))}</button><a class="btn" href="#/routine/${encodeURIComponent(rid)}" data-close>${esc(t('open'))}</a></div>
+      <div class="kit-sh">${esc(t('daysWord'))}${mode === 'ab' ? ` · ${esc(t('weekAB', wk))}` : ''}</div>
+      <div class="ts-days" role="group" aria-label="${esc(t('daysWord'))}">${chips}</div>
+      <p class="muted small ts-hint">${esc(onDays.length > 1 ? t('daysHintMany', onDays.length) : t('daysHintOne'))}</p>
+      <div class="kit-sh">${esc(t('wbTime'))}</div><div class="kit-opts">${times.map((x) => chip(`data-t="${x}"`, time === x, x)).join('')}${chip('data-t=""', !time, t('noTime'))}</div>
+      <label class="wb-other-time"><span>${esc(t('otherTime'))}</span><input type="time" name="time" value="${esc(time)}"></label>
+      <button type="button" class="btn danger-text wide" data-m="rm">${esc(t('removeFromWorkout'))}</button>
+      <div class="button-row"><button type="button" class="btn ghost" data-close>${esc(t('close'))}</button></div>`;
+  };
+  const write = (fn) => { const p = get('plans', planId); saveDays(planId, fn(p.days.map((x) => ({ ...x })), p)); };
+  const out = await openSheet(`<div data-ts>${body()}</div>`, (form, close) => {
+    const redraw = () => { form.querySelector('[data-ts]').innerHTML = body(); bindTime(); };
+    const bindTime = () => form.time?.addEventListener('change', () => { if (validTime(form.time.value)) { setTime(form.time.value); redraw(); } });
+    const setTime = (tm) => write((ds) => ds.map((x) => (x.routineId === rid && (mode !== 'ab' || (Number(x.week) || 0) === wk) ? (validTime(tm) ? { ...x, time: tm } : (({ time, ...y }) => y)(x)) : x)));
+    bindTime();
     form.addEventListener('click', (e) => {
-      const b = e.target.closest('[data-t], [data-d], [data-w], [data-m]');
+      if (e.target.closest('[data-close]')) { close(null); return; } // the sheet redraws itself: its buttons are new
+      const b = e.target.closest('[data-d], [data-t], [data-m]');
       if (!b) return;
-      close({ t: b.dataset.t, d: b.dataset.d, w: b.dataset.w, m: b.dataset.m });
+      if (b.dataset.m) { close(b.dataset.m); return; }
+      if (b.dataset.t != null) { setTime(b.dataset.t); redraw(); return; }
+      const wd = Number(b.dataset.d);
+      const p = get('plans', planId);
+      const ms = mine(p);
+      const on = ms.some((x) => x.weekday === wd);
+      if (on) {
+        const left = p.days.filter((x) => !(x.routineId === rid && x.weekday === wd && (mode !== 'ab' || (Number(x.week) || 0) === wk)));
+        if (!left.some((x) => x.routineId === rid)) { close('rm'); return; }
+        saveDays(planId, left);
+      } else {
+        const free = ms.find((x) => !Number.isInteger(x.weekday));
+        const time = ms.map((x) => x.time).find(validTime);
+        write((ds) => (free ? ds.map((x) => (x === ds.find((y) => y.routineId === rid && !Number.isInteger(y.weekday) && (mode !== 'ab' || (Number(y.week) || 0) === wk)) ? { ...x, weekday: wd } : x))
+          : [...ds, { routineId: rid, weekday: wd, ...(mode === 'ab' ? { week: wk } : {}), ...(time ? { time } : {}) }]));
+      }
+      redraw();
     });
-    form.time?.addEventListener('change', () => { if (validTime(form.time.value)) close({ t: form.time.value }); });
+  });
+  if (out === 'rm') {
+    const p = get('plans', planId);
+    saveDays(planId, p.days.filter((x) => !(x.routineId === rid && (mode !== 'ab' || (Number(x.week) || 0) === wk))));
+    toast(t('removedFromWorkout', r.name), { undo: () => { savePlan(before); rerender(); } });
+  }
+  if (out === 'swap') {
+    const p = get('plans', planId);
+    const d = p.days.find((x) => x.routineId === rid && (mode !== 'ab' || (Number(x.week) || 0) === wk) && x.weekday === d0.weekday) || mine(p)[0];
+    if (d) await swapScheda(planId, { routineId: rid, index: p.days.indexOf(d) });
+  }
+}
+
+/** v37: Cambia scheda: the picker, then this scheda's place (one day, or all its days) gets the one picked. */
+async function swapScheda(planId, { routineId, index }) {
+  const p = get('plans', planId);
+  const d = p.days[index];
+  const r = get('routines', routineId);
+  if (!d || !r) return;
+  const mode = planMode(p);
+  const same = mode === 'rotation' ? [d] : p.days.filter((x) => x.routineId === routineId && (mode !== 'ab' || (Number(x.week) || 0) === (Number(d.week) || 0)));
+  const dayName = Number.isInteger(d.weekday) ? t('weekdayLong')[d.weekday].toLowerCase() : t('anyDayTitle');
+  const out = await pickScheda(planId, mode === 'rotation' ? 'rot' : `${Number(d.week) || 0}:${d.weekday}`, {
+    title: t('swapScheda'), sub: t('swapSchedaSub', r.name), exclude: routineId,
+    scope: same.length > 1 ? [t('onlyDay', dayName), t('allNDays', same.length)] : null,
   });
   if (!out) return;
   const before = get('plans', planId);
   const ds = before.days.map((x) => ({ ...x }));
-  const x = ds[i];
-  if (out.m === 'rm') { ds.splice(i, 1); saveDays(planId, ds); toast(t('removedX', r.name), { undo: () => { savePlan(before); rerender(); } }); return; }
-  if (out.m === 'up' || out.m === 'down') { const j = out.m === 'up' ? i - 1 : i + 1; if (j < 0 || j >= ds.length) return; [ds[i], ds[j]] = [ds[j], ds[i]]; saveDays(planId, ds); return; }
-  if (out.t != null) { if (validTime(out.t)) x.time = out.t; else delete x.time; }
-  if (out.d != null) x.weekday = Number(out.d);
-  if (out.w != null) { x.week = Number(out.w); viewWeek = x.week; }
+  const targets = out.all ? same.map((x) => before.days.indexOf(x)) : [index];
+  targets.forEach((k) => { if (ds[k]) ds[k].routineId = out.id; });
   saveDays(planId, ds);
+  const nr = get('routines', out.id);
+  toast(t('swappedX', r.name, nr?.name || ''), { undo: () => { savePlan(before); rerender(); } });
+  if (out.fresh) location.hash = `#/routine/${encodeURIComponent(out.id)}/edit`;
 }
 

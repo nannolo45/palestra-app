@@ -510,3 +510,13 @@ export function plannedTime(p) {
   if (!y || !m || !d) return null;
   return new Date(y, m - 1, d, hh || 0, mm || 0).getTime();
 }
+
+// v37: the scheda page moves an exercise with its handle
+/** Move item i to place k (k counts the gaps: 0 = before the first, n = after the last). */
+export function moveItem(items, i, k) {
+  const xs = items.map((x) => ({ ...x }));
+  const [x] = xs.splice(i, 1);
+  const at = k > i ? k - 1 : k;
+  xs.splice(at, 0, x);
+  return { items: xs, at };
+}

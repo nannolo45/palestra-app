@@ -3,7 +3,7 @@ import { state, get, upsert, remove, restore, uid, pref, live } from '../store.j
 import { startDrag } from '../ui/dropdrag.js';
 import { regionOf, regionColor, regionName, REGION_KEYS } from '../body.js';
 import { gyms, gymById, gymName, mainGym, routineGymId, missingIn, exerciseIn, alternatives, fitItem } from '../gyms.js';
-import { needOf } from '../body.js';
+import { needOf, musclesOf, muscleName } from '../body.js';
 import { minutesExplained, weightTexts } from '../data.js';
 import { t, getLang } from '../i18n.js';
 import { esc, fmtNum, restText, minText, shortDate, timeOfDay, weekdayShort } from '../ui/format.js';
@@ -14,7 +14,7 @@ import { isWide } from '../shell.js';
 import {
   routines, exercises, routineMinutes, refreshEstimates, lastDone, whereText, placeOf, machineOf, training, measureLabel, typeLabel, places, sessions, bodyPrefs,
 } from '../data.js';
-import { plannedAhead, measuresFor, defaultTargets, setsText, setsOf, setPlan, itemFromRows, variedSets, suggestWeight } from '../model.js';
+import { moveItem, plannedAhead, measuresFor, defaultTargets, setsText, setsOf, setPlan, itemFromRows, variedSets, suggestWeight } from '../model.js';
 import { thumbOf, openViewer } from './pictures.js';
 import { activeInfo, allDays, plans, plansWith, savePlan, routineToText } from '../plans.js';
 import { listKit, colorOf } from '../ui/listkit.js';
@@ -170,12 +170,13 @@ export function routineView(id, { pane = false } = {}) {
     return `${walk}<div class="row card-row static${miss ? ' missing' : ''}">
       <span class="num-dot">${i + 1}</span>
       ${thumbOf(ex) ? `<button type="button" class="thumb" data-viewer="${esc(ex.id)}" aria-label="${esc(t('viewPicture'))}"><img src="${esc(thumbOf(ex))}" alt="" loading="lazy"></button>` : ''}
-      <span class="row-text"><span class="row-title">${esc(ex.name)}${standIn ? ` <span class="standin-tag">${esc(t('insteadOf', orig.name))}</span>` : ''}</span><span class="row-sub">${esc(whereText(ex) || typeLabel(ex))}</span>
+      <span class="row-text"><span class="row-title"><button type="button" class="row-open" data-item="${ix}" aria-haspopup="dialog">${esc(ex.name)}</button>${standIn ? ` <span class="standin-tag">${esc(t('insteadOf', orig.name))}</span>` : ''}</span><span class="row-sub">${esc(whereText(ex) || typeLabel(ex))}</span>
       ${miss ? `<span class="warn-line">${icon('alert', 13)}${esc(t('needsAt', t(`eqk_${miss.need}`), gymName(gym)))}</span>` : ''}
       ${standIn ? `<button type="button" class="link-btn small" data-unalt="${esc(r.id)}|${ix}|${esc(gid)}">${esc(t('backToOrig', orig.name))}</button>` : ''}
       ${ex.notes ? `<span class="row-note">${icon('pencil', 12)}<span>${esc(ex.notes)}</span></span>` : ''}</span>
       <span class="row-end"><b>${esc(ex.type === 'cardio' ? itemPlan(it, ex) : setsText(it, ex.type === 'weights'))}</b>${failureLine(it, ex)}${ex.type !== 'cardio' ? `<small>${esc(t('restShort', restText(it.rest ?? training().rest)))}</small>` : ''}${lt ? `<small class="last-w">${esc(`${t('lastWeight')} ${lt}`)}</small>` : ''}</span>
-    </div>${alts}`;
+      <button type="button" class="row-grip" data-rgrip="${ix}" aria-label="${esc(t('dragToMove', ex.name))}">${icon('grip', 16)}</button>
+    </div>${alts}<div class="rv-drop" data-drop="ins:${ix + 1}"></div>`;
   }).join('');
   const gq = gs.length > 1 ? `?gym=${encodeURIComponent(gid)}` : '';
   const whereRow = gs.length > 1 ? `<div class="where-row" role="group" aria-label="${esc(t('whereLabel'))}"><span>${esc(t('whereLabel'))}</span>${gs.map((g) => `<button type="button" class="chip-btn${g.id === gid ? ' on' : ''}" aria-pressed="${g.id === gid}" data-where="${esc(r.id)}|${esc(g.id)}">${esc(gymName(g))}</button>`).join('')}</div>
@@ -196,7 +197,7 @@ export function routineView(id, { pane = false } = {}) {
       <span>${esc(t('inEverydaySaved', routineMinutes(r)))} · ${planned.length ? esc(t('plannedOn', planned.slice(0, 3).map(plannedText).join(' · '))) : esc(t('notPlanned'))}${last ? ` · ${esc(t('lastOn', shortDate(last)))}` : ''}</span>
     </div></div>
     ${whereRow}
-    ${items.length ? `<div class="stack tight">${list}</div>` : empty(t('esItemsTitle'), t('esItemsText'), `<a class="btn primary" href="#/routine/${rid}/edit">${esc(t('addExercise'))}</a>`)}
+    ${items.length ? `<p class="muted small rv-hint">${esc(t('schedaHintTap'))}</p><div class="stack tight" data-rv-list="${esc(r.id)}"><div class="rv-drop" data-drop="ins:0"></div>${list}<button type="button" class="btn dashed wide rv-add" data-action="rv-add" data-id="${esc(r.id)}">${icon('plus', 18)}${esc(t('addExercise'))}</button></div>` : empty(t('esItemsTitle'), t('esItemsText'), `<a class="btn primary" href="#/routine/${rid}/edit">${esc(t('addExercise'))}</a>`)}
     <button type="button" class="btn wide" data-action="duplicate-to" data-id="${esc(r.id)}">${icon('copy', 18)}${esc(t('duplicateTo'))}</button>
     ${items.length ? `<div class="two"><a class="btn" href="#/try/${rid}${gq}">${icon('eye', 18)}${esc(t('tryIt'))}</a><button type="button" class="btn" data-action="share-routine" data-id="${esc(r.id)}">${icon('share', 18)}${esc(t('share'))}</button></div>` : ''}
     ${items.length ? `<div class="${pane ? 'pane-cta' : 'sticky-cta'}"><a class="btn yellow big" href="#/start/${rid}${gq}">${icon('play', 18)}${esc(t('start'))}</a></div>` : ''}`;
@@ -230,6 +231,26 @@ function bindRoutineActions(view) {
     upsert('routines', { ...cur, items });
   }));
   view.querySelectorAll('[data-viewer]').forEach((b) => b.addEventListener('click', () => { const ex = get('exercises', b.dataset.viewer); if (ex) openViewer(ex); }));
+  // v37: tap an exercise for its sheet; drag its handle to move it
+  view.querySelectorAll('[data-rv-list]').forEach((root) => {
+    const rid = root.dataset.rvList;
+    root.querySelectorAll('[data-item]').forEach((b) => b.addEventListener('click', () => itemSheet(rid, Number(b.dataset.item))));
+    root.querySelectorAll('[data-rgrip]').forEach((g) => g.addEventListener('pointerdown', (e) => {
+      const i = Number(g.dataset.rgrip); startDrag(e, { kind: 'move', i }, get('exercises', get('routines', rid).items[i]?.exerciseId)?.name || '', root);
+    }));
+    root.querySelector('[data-action=rv-add]')?.addEventListener('click', () => addItem(rid));
+    root.addEventListener('dropped', (e) => {
+      const { payload: p, target } = e.detail;
+      const [k, a] = target.split(':');
+      if (k !== 'ins' || p.kind !== 'move') return;
+      const to = Number(a);
+      if (to === p.i || to === p.i + 1) return;
+      const cur = get('routines', rid); const before = cur.items;
+      const { items, at } = moveItem(cur.items, p.i, to);
+      upsert('routines', { ...cur, items });
+      toast(t('nowNth', get('exercises', items[at].exerciseId)?.name || '', at + 1), { undo: () => upsert('routines', { ...get('routines', rid), items: before }) });
+    });
+  });
   view.querySelectorAll('[data-action=duplicate-to]').forEach((b) => b.addEventListener('click', () => duplicateTo(b.dataset.id)));
   view.querySelectorAll('[data-action=share-routine]').forEach((b) => b.addEventListener('click', () => { const r = get('routines', b.dataset.id); if (r) shareText({ title: r.name, text: routineToText(r) }); }));
 }
@@ -782,3 +803,177 @@ async function editItem(routineId, index, draft = null) {
 }
 
 export { minText };
+
+// ---- v37: change a scheda from its own page ----
+// Tap an exercise: Cambia esercizio, Numeri, In quali schede (tick another = there too, untick this = moved), Togli.
+// The handle drags it to another place in the list (finger too).
+
+/** The schede next to this one: those of the workout it's in (the active one first), else of the active workout. */
+function sisterSchede(routineId) {
+  const a = activeInfo();
+  const ws = plansWith(routineId);
+  const plan = ws.find((p) => p.id === a?.planId) || ws[0] || (a && a.plan) || null;
+  const ids = [...new Set([routineId, ...((plan?.days || []).map((d) => d.routineId))])];
+  return ids.map((id) => get('routines', id)).filter(Boolean);
+}
+
+/** A copy of an item to put in another scheda: the same numbers, without what belongs to its place here. */
+function itemCopy(it) {
+  const { alt, alternative, superset, restAfter, pickedAt, ...rest } = it;
+  return JSON.parse(JSON.stringify(rest));
+}
+
+/** The item with another exercise in it: sets, reps, rest and the links to its neighbours stay; the weight is the last one used. */
+export function swappedItem(old, newEx, last = null) {
+  const oldEx = get('exercises', old.exerciseId);
+  if (!oldEx || oldEx.type !== newEx.type) {
+    const d = defaultItem(newEx);
+    return { ...d, exerciseId: newEx.id, ...(old.rest != null && newEx.type !== 'cardio' ? { rest: old.rest } : {}), ...(old.superset ? { superset: true } : {}), ...(old.restAfter != null ? { restAfter: old.restAfter } : {}) };
+  }
+  const { alt, alternative, pickedAt, ...keep } = old;
+  const it = { ...JSON.parse(JSON.stringify(keep)), exerciseId: newEx.id };
+  if (newEx.type === 'weights') {
+    const w = last && last.length ? Math.max(...last.map((y) => y.weight || 0)) : 0;
+    const to = w || defaultItem(newEx).weight;
+    if (to != null && it.weight !== to) {
+      const k = it.weight ? to / it.weight : 1;
+      if (Array.isArray(it.perSet)) it.perSet = it.perSet.map((s) => (s.weight != null ? { ...s, weight: Math.round(s.weight * k * 2) / 2 } : s));
+      it.weight = to;
+    }
+  }
+  return it;
+}
+
+async function itemSheet(routineId, ix) {
+  const r0 = get('routines', routineId);
+  const it0 = r0?.items?.[ix];
+  const ex = it0 && get('exercises', it0.exerciseId);
+  if (!ex) return;
+  const exId = ex.id;
+  const head = () => {
+    const it = get('routines', routineId).items[ix] || it0;
+    return [itemPlan(it, ex), ex.type !== 'cardio' ? t('setRestShort', restText(it.rest ?? training().rest)) : ''].filter(Boolean).join(' · ');
+  };
+  const sch = () => sisterSchede(routineId);
+  const has = (rid) => (get('routines', rid)?.items || []).some((x) => x.exerciseId === exId);
+  const body = () => {
+    const others = sch().filter((x) => x.id !== routineId && has(x.id));
+    return `<h2>${esc(ex.name)}</h2><p class="muted ts-sub">${esc(head())}</p>
+    <div class="two ts-acts"><button type="button" class="btn yellow" data-m="swap">${icon('swap', 18)}${esc(t('swapExercise'))}</button><button type="button" class="btn" data-m="num">${esc(t('numbersWord'))}</button></div>
+    <div class="kit-sh">${esc(t('inWhichSchede'))}</div>
+    <div class="ts-sch">${sch().map((x) => {
+      const here = x.id === routineId; const on = here || has(x.id);
+      const days = allDays(plansWith(x.id).find((p) => p.id === activeInfo()?.planId) || { days: [] }).filter((d) => d.routineId === x.id && Number.isInteger(d.weekday)).map((d) => weekdayShort(d.weekday));
+      return `<button type="button" class="ts-row${on ? ' on' : ''}" aria-pressed="${on}" data-sch="${esc(x.id)}"><span class="ck">${icon('check', 14)}</span><span class="dot" style="--c:${colorOf(`r:${x.id}`, routines().map((y) => `r:${y.id}`))}"></span><b>${esc(x.name)}</b><small>${esc([here ? t('thisOne') : '', ...days].filter(Boolean).join(' · '))}</small></button>`;
+    }).join('')}<button type="button" class="ts-row more" data-sch-more>${icon('plus', 14)}<b>${esc(t('otherSchedaDots'))}</b></button></div>
+    <p class="muted small ts-hint">${esc(others.length ? t('inSchedeHintMove') : t('inSchedeHint'))}</p>
+    <button type="button" class="btn danger-text wide" data-m="rm">${esc(t('removeFromScheda'))}</button>
+    <div class="button-row"><button type="button" class="btn ghost" data-close>${esc(t('close'))}</button></div>`;
+  };
+  const toggleIn = (rid) => {
+    const r = get('routines', rid);
+    if (!r) return;
+    const before = r.items;
+    if (has(rid)) {
+      const k = r.items.findIndex((x) => x.exerciseId === exId);
+      upsert('routines', { ...r, items: r.items.filter((_, j) => j !== k) });
+      toast(t('removedFromR', ex.name, r.name), { undo: () => { upsert('routines', { ...get('routines', rid), items: before }); refreshEstimates(); } });
+    } else {
+      const it = get('routines', routineId).items.find((x) => x.exerciseId === exId) || it0;
+      upsert('routines', { ...r, items: [...(r.items || []), itemCopy(it)] });
+      toast(t('addedTo', ex.name, r.name), { undo: () => { upsert('routines', { ...get('routines', rid), items: before }); refreshEstimates(); } });
+    }
+    refreshEstimates();
+  };
+  const out = await openSheet(`<div data-ts>${body()}</div>`, (form, close) => {
+    const redraw = () => { form.querySelector('[data-ts]').innerHTML = body(); };
+    form.addEventListener('click', async (e) => {
+      if (e.target.closest('[data-close]')) { close(null); return; } // the sheet redraws itself: its buttons are new
+      const m = e.target.closest('[data-m]'); if (m) { close(m.dataset.m); return; }
+      if (e.target.closest('[data-sch-more]')) { close('more'); return; }
+      const s = e.target.closest('[data-sch]'); if (!s) return;
+      const rid = s.dataset.sch;
+      if (rid === routineId) {
+        const other = sch().find((x) => x.id !== routineId && has(x.id));
+        close(other ? `move:${other.id}` : 'rm');
+        return;
+      }
+      toggleIn(rid); redraw();
+    });
+  });
+  if (!out) return;
+  if (out === 'num') { editItem(routineId, ix); return; }
+  if (out === 'rm') { removeItem(routineId, ix); return; }
+  if (out === 'swap') { swapExercise(routineId, ix); return; }
+  if (out.startsWith('move:')) {
+    const r = get('routines', routineId); const before = r.items;
+    const to = get('routines', out.slice(5));
+    upsert('routines', { ...r, items: r.items.filter((_, j) => j !== ix) });
+    refreshEstimates();
+    toast(t('movedToR', ex.name, to?.name || ''), { undo: () => { upsert('routines', { ...get('routines', routineId), items: before }); refreshEstimates(); } });
+    return;
+  }
+  if (out === 'more') {
+    // another scheda, not next to this one: the list of all of them
+    const near = new Set(sch().map((x) => x.id));
+    const rest = routines().filter((x) => !near.has(x.id));
+    const pick = await openSheet(`<h2>${esc(t('otherSchedaDots'))}</h2><p class="muted ts-sub">${esc(t('inSchedeHint'))}</p>
+      <div class="ax-list">${rest.map((x) => `<button type="button" class="ax-row" data-pick="${esc(x.id)}"><span class="tx"><b>${esc(x.name)}</b>${has(x.id) ? `<small>${esc(t('alreadyIn'))}</small>` : ''}</span></button>`).join('') || `<p class="muted">${esc(t('noneFound'))}</p>`}</div>
+      <div class="button-row"><button type="button" class="btn ghost" data-close>${esc(t('cancel'))}</button></div>`,
+    (form, close) => form.addEventListener('click', (e) => { const b = e.target.closest('[data-pick]'); if (b) close(b.dataset.pick); }));
+    if (pick && !has(pick)) toggleIn(pick);
+  }
+}
+
+/** Cambia esercizio: same main muscle first, then the rest of its body part, then the other parts (closed); search over all. */
+async function swapExercise(routineId, ix) {
+  const r = get('routines', routineId);
+  const it = r?.items?.[ix];
+  const ex = it && get('exercises', it.exerciseId);
+  if (!ex) return;
+  const list = exercises().filter((x) => x.id !== ex.id);
+  const main = musclesOf(ex)[0];
+  const reg = regionOf(ex);
+  const mine = new Set(musclesOf(ex));
+  const overlap = (x) => musclesOf(x).filter((m) => mine.has(m)).length;
+  const same = list.filter((x) => main && musclesOf(x)[0] === main).sort((a, b) => overlap(b) - overlap(a) || a.name.localeCompare(b.name));
+  const sameIds = new Set(same.map((x) => x.id));
+  const region = list.filter((x) => !sameIds.has(x.id) && regionOf(x) === reg);
+  const open = new Set();
+  const row = (x) => `<button type="button" class="ax-row" data-pick="${esc(x.id)}" style="--c:${regionColor(regionOf(x))}"><span class="dot"></span><span class="tx"><b>${esc(x.name)}</b><small>${esc(whereText(x) || typeLabel(x))}</small></span><span class="mn">${esc(lastShort(x) || t('neverDone'))}</span></button>`;
+  const body = (q) => {
+    const norm = (s) => String(s || '').toLowerCase();
+    if (q) {
+      const hit = list.filter((x) => norm(x.name).includes(q) || norm(whereText(x)).includes(q));
+      return hit.length ? `<div class="ax-list">${hit.map(row).join('')}</div>` : `<p class="muted">${esc(t('noneFound'))}</p>`;
+    }
+    const groups = [...REGION_KEYS, 'unsorted'].filter((k) => k !== reg).map((k) => [k, list.filter((x) => regionOf(x) === k)]).filter(([, xs]) => xs.length);
+    return `${same.length ? `<div class="ax-gh static">${esc(main ? t('sameMusclesX', muscleName(main, getLang())) : t('sameMuscles2'))} <small>${same.length}</small></div><div class="ax-list">${same.map(row).join('')}</div>` : ''}
+      ${region.length ? `<div class="ax-gh static">${esc(regionName(reg, getLang()))} <small>${region.length}</small></div><div class="ax-list">${region.map(row).join('')}</div>` : ''}
+      <div class="kit-sh">${esc(t('theOthers'))}</div>
+      ${groups.map(([k, xs]) => `<button type="button" class="ax-gh${open.has(k) ? '' : ' closed'}" data-ax-g="${k}" aria-expanded="${open.has(k)}" style="--c:${regionColor(k)}"><i></i>${esc(regionName(k, getLang()))}<small>${xs.length}</small>${icon('chevronDown', 16, 'class="chev"')}</button>${open.has(k) ? `<div class="ax-list">${xs.map(row).join('')}</div>` : ''}`).join('')}`;
+  };
+  const html = `<h2>${esc(t('swapExercise'))}</h2><p class="muted ts-sub">${esc(t('swapExSub', ex.name))}</p>
+    <label class="search">${icon('search', 18)}<span class="sr">${esc(t('searchExercises'))}</span><input id="sx-q" type="search" placeholder="${esc(t('searchExercisePh'))}" autocomplete="off"></label>
+    <div class="ax-body" data-sx-body>${body('')}</div>
+    <div class="ax-links"><a href="#/exercises?cat=1" data-close>${esc(t('fromCatalog'))} ›</a></div>
+    <div class="button-row"><button type="button" class="btn ghost" data-close>${esc(t('cancel'))}</button></div>`;
+  const pick = await openSheet(html, (form, close) => {
+    let q = '';
+    const draw = () => { form.querySelector('[data-sx-body]').innerHTML = body(q); };
+    form.querySelector('#sx-q').addEventListener('input', (e) => { q = e.target.value.trim().toLowerCase(); draw(); });
+    form.addEventListener('click', (e) => {
+      const g = e.target.closest('[data-ax-g]');
+      if (g) { open.has(g.dataset.axG) ? open.delete(g.dataset.axG) : open.add(g.dataset.axG); draw(); return; }
+      const b = e.target.closest('[data-pick]'); if (b) close(b.dataset.pick);
+    });
+  });
+  if (!pick) return;
+  const nex = get('exercises', pick);
+  const cur = get('routines', routineId);
+  if (!nex || !cur) return;
+  const before = cur.items;
+  upsert('routines', { ...cur, items: cur.items.map((x, j) => (j === ix ? swappedItem(x, nex, lastOfEx(nex.id)) : x)) });
+  refreshEstimates();
+  toast(t('swappedX', ex.name, nex.name), { undo: () => { upsert('routines', { ...get('routines', routineId), items: before }); refreshEstimates(); } });
+}

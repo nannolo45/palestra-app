@@ -686,15 +686,17 @@ function check(cond, msg) { if (cond) console.log(`  ok  ${msg}`); else { failur
   await shot('20-plan-editor', { fullPage: true });
   check(!(await page.isChecked('[name=active]')), 'second plan not active yet');
   // v27 builder: drag the legs day to Saturday, then give it a time
-  check((await page.$$('.wb-tile')).length === 3, 'three scheda tiles on the days');
-  await dragTo('.wb-tile[data-tile="2"]', '.wb-row[data-drop="day:0:5"]');
+  check((await page.$$('.wb-card')).length === 3, 'three scheda cards on the days');
+  await dragTo('.wb-grip[data-grip="2"]', '.wb-row[data-drop="day:0:5"]');
   check((await page.textContent('.wb-row[data-drop="day:0:5"]')).includes('Gambe'), 'dropped on Saturday');
-  await page.click('.wb-row[data-drop="day:0:5"] .wb-tile');
+  await page.click('.wb-row[data-drop="day:0:5"] .wb-cbody');
   await page.waitForSelector('#modal[open] [name=time]');
   await page.fill('#modal [name=time]', '10:30');
   await page.dispatchEvent('#modal [name=time]', 'change');
   await page.waitForTimeout(200);
-  check((await page.textContent('.wb-row[data-drop="day:0:5"] .wb-tm')) === '10:30', 'the time is on the tile');
+  await page.click('#modal .button-row [data-close]');
+  await page.waitForTimeout(150);
+  check((await page.textContent('.wb-row[data-drop="day:0:5"] .wb-ct')) === '10:30', 'the time is on the card');
   // make it active from Monday
   await page.click('.wb-act');
   await page.waitForSelector('#modal[open] .option');
@@ -740,7 +742,7 @@ function check(cond, msg) { if (cond) console.log(`  ok  ${msg}`); else { failur
   await page.waitForSelector('#modal[open] .pick');
   await page.click('#modal .pick');
   await page.waitForSelector('[data-form=plan]');
-  check((await page.$$('.wb-tile')).length === 4, 'the copy joined the other workout');
+  check((await page.$$('.wb-card')).length === 4, 'the copy joined the other workout');
   await go('#/routines');
   check((await page.$$('.lib-row')).length === nPlans + 1, 'the copy is in the library');
   await kitFac('workout', 'w:none');
@@ -1135,7 +1137,7 @@ function check(cond, msg) { if (cond) console.log(`  ok  ${msg}`); else { failur
   await overflowAt('scheda picker');
   await page.click('#modal [data-pick]');
   await page.waitForTimeout(200);
-  check((await page.$$('.wb-row[data-drop="day:1:3"] .wb-tile')).length === 1, 'placed on Thursday of week B');
+  check((await page.$$('.wb-row[data-drop="day:1:3"] .wb-card')).length === 1, 'placed on Thursday of week B');
   await overflowAt('workout builder A · B');
   const apAB = await page.evaluate(async () => (await import('/js/store.js')).pref('activePlan', null));
   check(apAB.mode === 'ab' && /^\d{4}-\d\d-\d\d$/.test(apAB.weekOf), `Everyday's record says A/B and which week (${apAB.mode} ${apAB.weekOf})`);
@@ -1307,6 +1309,91 @@ function check(cond, msg) { if (cond) console.log(`  ok  ${msg}`); else { failur
   { const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 3000 }).catch(() => null), page.click('[data-action=share-routine]')]);
     const txt = dl ? fs.readFileSync(await dl.path(), 'utf8') : '';
     check(txt.startsWith('SCHEDA: V36 Gambe\n') && txt.includes('ultima a cedimento'), `Condividi without a share menu saves the scheda as text (${dl && dl.suggestedFilename()})`); }
+
+  // ---- v37: change workouts and schede in place ----
+  console.log('v37');
+  await page.evaluate(async () => {
+    const st = await import('/js/store.js');
+    const ex = st.live('exercises').filter((e) => e.type === 'weights').slice(0, 4);
+    const it = (e) => ({ exerciseId: e.id, sets: 3, reps: 10, weight: 20, rest: 90 });
+    st.upsert('routines', { id: 'v37a', name: 'V37 A', items: [it(ex[0])] });
+    st.upsert('routines', { id: 'v37b', name: 'V37 B', items: [it(ex[1]), it(ex[2])] });
+    st.upsert('routines', { id: 'v37c', name: 'V37 C', items: [it(ex[3])] });
+    st.upsert('plans', { id: 'v37p', name: 'V37 plan', mode: 'week', days: [{ routineId: 'v37a', weekday: 0, time: '18:00' }, { routineId: 'v37b', weekday: 2 }] });
+  });
+  const v37days = (rid) => page.evaluate((r) => import('/js/store.js').then((st) => st.get('plans', 'v37p').days.filter((d) => d.routineId === r).map((d) => `${d.weekday}${d.time ? `@${d.time}` : ''}`).sort().join(',')), rid);
+  await page.setViewportSize({ width: 360, height: 640 });
+  await go('#/plan/v37p'); await page.waitForSelector('.wb-card');
+  check((await page.$$('.wb-card')).length === 2 && (await page.$$('.wb-row.empty .wb-add')).length === 5, 'v37: a card per scheda, an add button only on the empty days');
+  await overflowAt('v37 workout');
+  await shot('v37-week');
+  await page.click('.wb-row[data-drop="day:0:0"] .wb-cbody'); await page.waitForSelector('#modal[open] .ts-day');
+  await shot('v37-scheda-sheet');
+  await page.click('#modal .ts-day[data-d="3"]'); await page.waitForTimeout(150);
+  check((await v37days('v37a')) === '0@18:00,3@18:00', `turning Thursday on puts it there too, same time (${await v37days('v37a')})`);
+  check(Boolean(await page.$('#modal[open] .ts-day.on[data-d="3"]')), 'the sheet stays open and shows it');
+  await page.click('#modal .ts-day[data-d="0"]'); await page.waitForTimeout(150);
+  check((await v37days('v37a')) === '3@18:00', 'turning Monday off leaves it on Thursday: moved');
+  await page.click('#modal [data-t="07:30"]'); await page.waitForTimeout(150);
+  check((await v37days('v37a')) === '3@07:30', 'the time is set from the sheet');
+  await page.click('#modal [data-m=swap]'); await page.waitForSelector('#modal [data-pick="v37c"]');
+  check(!(await page.$('#modal [data-pick="v37a"]')), 'the picker leaves out the scheda being swapped');
+  await page.click('#modal [data-pick="v37c"]'); await page.waitForTimeout(200);
+  check((await v37days('v37a')) === '' && (await v37days('v37c')) === '3@07:30', 'Cambia scheda: C takes its day and time');
+  check((await page.textContent('#toast')).includes('V37 A → V37 C'), 'and a toast says so');
+  // a scheda on two days: only this day, or all of them
+  await page.click('.wb-row[data-drop="day:0:3"] .wb-cbody'); await page.waitForSelector('#modal[open] .ts-day');
+  await page.click('#modal .ts-day[data-d="5"]'); await page.waitForTimeout(100);
+  await page.click('#modal [data-m=swap]'); await page.waitForSelector('#modal [data-scope]');
+  await page.click('#modal [data-pick="v37a"]'); await page.waitForTimeout(200);
+  check((await v37days('v37a')) === '3@07:30' && (await v37days('v37c')) === '5@07:30', 'with two days, "Solo giovedì" by default');
+  await page.click('#toast .toast-undo'); await page.waitForTimeout(200);
+  check((await v37days('v37c')) === '3@07:30,5@07:30', 'and Annulla puts it back');
+  // drag by the handle to another day
+  await dragTo('.wb-row[data-drop="day:0:2"] .wb-grip', '.wb-row[data-drop="day:0:6"]');
+  check((await v37days('v37b')) === '6', `the handle drags it to Sunday (${await v37days('v37b')})`);
+  await page.click('.wb-row[data-drop="day:0:6"] .wb-cbody'); await page.waitForSelector('#modal[open] [data-m=rm]');
+  await page.click('#modal [data-m=rm]'); await page.waitForTimeout(200);
+  check((await v37days('v37b')) === '', 'Togli dal workout');
+  await page.click('#toast .toast-undo'); await page.waitForTimeout(200);
+  check((await v37days('v37b')) === '6', 'and back');
+
+  // the scheda page: tap an exercise
+  const v37items = (rid) => page.evaluate((r) => import('/js/store.js').then((st) => st.get('routines', r).items.map((x) => x.exerciseId).join(',')), rid);
+  const b0 = await v37items('v37b');
+  await go('#/routine/v37b'); await page.waitForSelector('.row-open');
+  await overflowAt('v37 scheda page');
+  await shot('v37-scheda-page');
+  await page.click('.row-open[data-item="0"]'); await page.waitForSelector('#modal[open] .ts-row');
+  await shot('v37-item-sheet');
+  check((await page.$$('#modal .ts-row[data-sch]')).length === 2, 'In quali schede: the schede of its workout');
+  await page.click('#modal .ts-row[data-sch="v37c"]'); await page.waitForTimeout(150);
+  check((await v37items('v37c')).endsWith(b0.split(',')[0]), 'ticking C puts the exercise in C too');
+  await page.click('#modal .ts-row[data-sch="v37b"]'); await page.waitForTimeout(200);
+  check((await v37items('v37b')) === b0.split(',')[1], 'unticking this one: moved');
+  await page.click('#toast .toast-undo'); await page.waitForTimeout(200);
+  check((await v37items('v37b')) === b0, 'Annulla');
+  await page.click('.row-open[data-item="1"]'); await page.waitForSelector('#modal[open] [data-m=swap]');
+  await page.click('#modal [data-m=swap]'); await page.waitForSelector('#modal [data-pick]');
+  await overflowAt('v37 swap exercise');
+  const pick = await page.getAttribute('#modal [data-pick]', 'data-pick');
+  await page.click('#modal [data-pick]'); await page.waitForTimeout(200);
+  { const it = await page.evaluate(() => import('/js/store.js').then((st) => st.get('routines', 'v37b').items[1]));
+    check(it.exerciseId === pick && it.sets === 3 && it.reps === 10 && it.rest === 90, `Cambia esercizio keeps sets, reps and rest (${JSON.stringify(it)})`); }
+  const b1 = await v37items('v37b');
+  await dragTo('.row-grip[data-rgrip="1"]', '.rv-drop[data-drop="ins:0"]');
+  check((await v37items('v37b')) === b1.split(',').reverse().join(','), 'the handle moves an exercise up');
+
+  // the ⋯ of the last workout in the list opens above it, not under the bar
+  await go('#/plans'); await page.waitForSelector('[data-plan-menu]');
+  { const sel = await page.evaluate(() => { const bs = [...document.querySelectorAll('[data-plan-menu]')]; const b = bs[bs.length - 1]; const nav = document.querySelector('nav.tabs').getBoundingClientRect().top; window.scrollBy(0, b.getBoundingClientRect().bottom - nav + 6); return `[data-plan-menu="${b.dataset.planMenu}"]`; });
+    await page.waitForTimeout(100);
+    await page.click(sel, { force: true });
+    await page.waitForSelector('.kit-menu');
+    const r = await page.evaluate(() => ({ m: document.querySelector('.kit-menu').getBoundingClientRect().bottom, nav: document.querySelector('nav.tabs').getBoundingClientRect().top }));
+    check(r.m <= r.nav, `the ⋯ menu stays above the bottom bar (${Math.round(r.m)} ≤ ${Math.round(r.nav)})`);
+    await page.keyboard.press('Escape'); }
+  await page.setViewportSize({ width: 390, height: 844 });
 
   check(errors.length === 0, `no errors in the page${errors.length ? `: ${errors.join(' | ')}` : ''}`);
   await browser.close();
