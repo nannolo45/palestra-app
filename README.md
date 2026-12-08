@@ -95,6 +95,22 @@ carries that `everydayBlockId`.
 Change `VERSION` in `sw.js` and `APP_VERSION` in `js/views/settings.js` with every release, and add a line to `CHANGELOG.md`.
 Phones only fetch new files when `sw.js` changes: they download the new version in the background and show the *Aggiorna* bar.
 
+## Android app (APK)
+
+The same files inside an Android app (Capacitor, in `apk/`), so it opens with no signal from the first tap.
+`.github/workflows/apk.yml` builds it on every push that changes the app and attaches it to the release for its
+version; on the phone: https://github.com/nannolo45/palestra-app/releases/latest/download/palestra.apk (allow
+installing from the browser once). The app shows a bar when a newer release exists; installing it over the old one
+keeps the data. It is a separate install from the web app, with its own storage: connect GitHub again in
+Impostazioni and it pulls everything down.
+
+- `apk/build.sh` does the whole build (Node 24, JDK 21, Android SDK). `PALESTRA_NO_GRADLE=1` stops before Gradle.
+- Signing: the repository secrets `PALESTRA_KEYSTORE` (the .keystore in base64), `PALESTRA_KEYSTORE_PASSWORD` and
+  `PALESTRA_KEY_ALIAS` (Settings → Secrets and variables → Actions). Without them the build still runs, signed with a
+  throwaway key, and is kept as the run's artifact but not released. Android installs an update only over an app
+  signed with the same key: keep the keystore safe, and changing key means uninstalling once.
+- `js/native.js` holds what differs in the app: share menu, keep-awake, status bar style, the APK update check.
+
 ## Tests
 
 ```

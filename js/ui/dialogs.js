@@ -1,6 +1,7 @@
 // Shared UI pieces: a confirmation box, a toast that can offer "Undo", and a sheet for small forms.
 import { t } from '../i18n.js';
 import { esc } from './format.js';
+import { nativeShare } from '../native.js';
 
 let box = null;
 function confirmBox() {
@@ -104,6 +105,8 @@ export function closeOnTapOutside(el, keep, onClose) {
  * Palestra from the share menu. Without a share menu (desktop): copied, and saved as a .txt file.
  */
 export async function shareText({ title, text }) {
+  const native = await nativeShare({ title, text }); // v39: in the Android app
+  if (native) return native;
   if (navigator.share) {
     try { await navigator.share({ title, text }); return 'shared'; } catch (e) { if (e && e.name === 'AbortError') return 'cancelled'; }
   }

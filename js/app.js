@@ -24,6 +24,8 @@ import { picturesView } from './views/pictures.js';
 import { esc } from './ui/format.js';
 import { toast } from './ui/dialogs.js';
 import { icon } from './ui/icons.js';
+import { isNative, newerApk, APK_URL } from './native.js';
+import { APP_VERSION } from './views/settings.js';
 
 const $ = (sel) => document.querySelector(sel);
 let current = null; // the view on screen: { html, bind, leave, tick, dark }
@@ -95,12 +97,26 @@ setInterval(() => { if (current?.tick) current.tick($('#view')); else miniTick()
 let syncTimer = null;
 function scheduleSync(ms = 4000) {
   clearTimeout(syncTimer);
-  syncTimer = setTimeout(() => syncNow(), ms);
+  syncTimer = setTimeout(() => syncNow().then(retryLater), ms);
 }
+
+// v39: offline first. Everything is saved on the phone straight away; when a sync can't reach GitHub the changes wait
+// there and the app tries again: when the signal comes back ('online'), when it's opened again, and every few minutes
+// (2, 4, 8, then every 15) while it's open and something is still to upload.
+let retryTimer = null;
+let retryMs = 0;
+function retryLater(res) {
+  clearTimeout(retryTimer);
+  const waiting = res && (res.offline || res.error === 'network') && state.meta.dirty;
+  if (!waiting) { retryMs = 0; return; }
+  retryMs = Math.min(retryMs ? retryMs * 2 : 2 * 60 * 1000, 15 * 60 * 1000);
+  retryTimer = setTimeout(() => { if (document.visibilityState === 'visible' && !hasActive()) syncNow().then(retryLater); else retryLater(res); }, retryMs);
+}
+const syncSoon = () => syncNow().then(retryLater);
 
 // ---- Update bar (as in Ricette) ----
 
-function showUpdateBar(worker) {
+function updateBar() {
   let bar = $('#update-bar');
   if (!bar) {
     bar = document.createElement('div');
@@ -108,12 +124,28 @@ function showUpdateBar(worker) {
     bar.setAttribute('role', 'status');
     document.body.appendChild(bar);
   }
+  return bar;
+}
+
+function showUpdateBar(worker) {
+  const bar = updateBar();
   bar.innerHTML = `<span>${esc(t('updateReady'))}</span><button type="button">${esc(t('update'))}</button>`;
   bar.querySelector('button').onclick = () => { worker.postMessage({ type: 'SKIP_WAITING' }); };
   bar.classList.add('show');
 }
 
+// v39: in the Android app a new version is a new APK to download and install over this one (the data stays).
+async function checkApk() {
+  const tag = await newerApk(APP_VERSION);
+  if (!tag) return;
+  const bar = updateBar();
+  bar.innerHTML = `<span>${esc(t('apkReady').replace('{v}', tag))}</span><a class="btn" href="${esc(APK_URL)}" target="_blank" rel="noopener">${esc(t('apkGet'))}</a><button type="button" class="ub-x" aria-label="${esc(t('close'))}">×</button>`;
+  bar.querySelector('.ub-x').onclick = () => bar.classList.remove('show');
+  bar.classList.add('show');
+}
+
 async function registerSW() {
+  if (isNative()) return; // the app's files are inside the APK
   if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
   let reg;
   try { reg = await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }); } catch { return; }
@@ -170,11 +202,19 @@ function takeIncoming() {
   return text;
 }
 
+// v39: a step that fails at start-up (a photo that won't load, odd data from a newer version) must not leave a blank
+// screen: it's logged and the app goes on without it.
+async function tryStep(name, fn) {
+  try { return await fn(); } catch (e) { console.error(`[palestra] ${name}`, e); return undefined; }
+}
+
 async function init() {
   await load();
-  applyTheme();
-  await loadPhotos();
-  await initWorkout();
+  // keep the data on this phone even when it's short of space (Chrome may otherwise clear a site's storage)
+  tryStep('persist', () => navigator.storage?.persist?.());
+  await tryStep('theme', applyTheme);
+  await tryStep('photos', loadPhotos);
+  await tryStep('workout', initWorkout);
   renderTabs();
   onChange((kind) => {
     if (kind === 'settings') renderTabs();
@@ -192,19 +232,29 @@ async function init() {
   initTrainSwipe();
   // the desktop layout changes the markup (sidebar, master-detail), so redraw when crossing 960px
   try { matchMedia('(min-width: 960px)').addEventListener('change', () => render()); } catch { /* old browsers */ }
-  window.addEventListener('online', () => syncNow());
+  window.addEventListener('online', () => { retryMs = 0; syncSoon(); });
   // an A/B workout: on a new week, Everyday gets that week's days
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { refreshActiveWeek(); if (isConfigured() && !hasActive()) syncNow(); } });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { tryStep('week', refreshActiveWeek); if (isConfigured() && !hasActive()) syncSoon(); } });
   // v36: a scheda or workout shared to Palestra (share menu, or a link with ?text=): open it in Importa
   const incoming = takeIncoming();
   if (incoming && importIncoming(incoming)) { location.hash = '#/import'; setTimeout(() => toast(t('sharedIn')), 300); }
   // A workout left running: go back to it.
   else if (hasActive() && !location.hash.startsWith('#/workout') && !location.hash.startsWith('#/start')) location.hash = '#/workout';
-  refreshActiveWeek();
+  await tryStep('week', refreshActiveWeek);
   render();
-  refreshEstimates();
+  tryStep('estimates', refreshEstimates);
   registerSW();
-  if (isConfigured()) syncNow();
+  checkApk();
+  if (isConfigured()) syncSoon();
 }
 
-init();
+/** Last resort: the start-up itself failed. Say so, with a way to try again, instead of a blank page. */
+function startFailed(e) {
+  console.error('[palestra] start', e);
+  const view = $('#view');
+  if (!view) return;
+  view.innerHTML = `<section class="start-failed"><h1>Palestra</h1><p>${esc(t('startFailed'))}</p><p><small>${esc(String(e?.message || e))}</small></p><button type="button" class="btn primary">${esc(t('retry'))}</button></section>`;
+  view.querySelector('button').onclick = () => location.reload();
+}
+
+init().catch(startFailed);

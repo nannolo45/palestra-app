@@ -1,0 +1,15 @@
+{
+  "name": "palestra-apk",
+  "private": true,
+  "description": "Palestra as an Android app: the web app's files inside a Capacitor shell. Built by .github/workflows/apk.yml (or apk/build.sh with the Android SDK).",
+  "dependencies": {
+    "@capacitor/android": "^9.1.1",
+    "@capacitor/core": "^9.1.1",
+    "@capacitor/share": "^9.0.2",
+    "@capacitor-community/keep-awake": "^8.0.1"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.1.1"
+  }
+}

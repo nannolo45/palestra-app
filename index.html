@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="preload" href="fonts/Barlow-Regular.woff" as="font" type="font/woff" crossorigin>
   <link rel="preload" href="fonts/BarlowCondensed-Bold.woff" as="font" type="font/woff" crossorigin>
-  <script>/* the saved theme before the first paint; js/theme.js keeps it in step */(function(){var c='auto';try{c=localStorage.getItem('palestra-theme')||localStorage.getItem('palestraTheme')||'auto'}catch(e){}var d=c==='dark'||(c!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.className=d?'dark':'light';document.querySelectorAll('meta[name=theme-color]').forEach(function(m){m.setAttribute('content',d?'#151a1b':'#ffffff')})})()</script>
+  <script>/* the saved theme before the first paint; js/theme.js keeps it in step */(function(){var c='auto';try{c=localStorage.getItem('palestra-theme')||localStorage.getItem('palestraTheme')||'auto'}catch(e){}var d=c==='dark'||(c!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.className=(d?'dark':'light')+(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform()?' native':'');document.querySelectorAll('meta[name=theme-color]').forEach(function(m){m.setAttribute('content',d?'#151a1b':'#ffffff')})})()</script>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>

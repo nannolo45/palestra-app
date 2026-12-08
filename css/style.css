@@ -1446,3 +1446,20 @@ a.ax-row { text-decoration: none; }
 .fail-reps b { font-weight: 600; color: var(--muted); }
 .fail-hint { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; background: var(--yellow-soft); color: var(--soft-ink); border-radius: 14px; padding: 12px 14px; }
 .fail-hint p { margin: 0; font-size: 15px; line-height: 1.35; }
+/* ---- v39 ---- */
+/* a new APK to download (Android app only): link styled like the Aggiorna button, plus a close × */
+#update-bar a.btn { min-height: 40px; padding: 0 14px; border-radius: 10px; background: var(--yellow); color: var(--on-yellow); font-weight: 700; display: inline-flex; align-items: center; text-decoration: none; flex: none; }
+#update-bar span { min-width: 0; }
+#update-bar button.ub-x { background: transparent; color: var(--on-ink); font-size: 22px; padding: 0 8px; flex: none; }
+/* start-up failed: a plain message and Riprova instead of a blank page */
+.start-failed { padding: 48px 16px; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+.start-failed small { color: var(--muted); word-break: break-word; }
+/* the Android app draws under the status bar (viewport-fit=cover): the page starts below it, and a strip in the
+   bar's colour (white, or dark in dark mode and while training) sits behind the clock and icons */
+html.native { --sb: env(safe-area-inset-top, 0px); }
+html.native body { padding-top: var(--sb); }
+html.native body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: var(--sb); background: #ffffff; z-index: 99; pointer-events: none; }
+html.native.dark body::before, html.native body.mode-workout::before { background: #151a1b; }
+html.native .w-screen { min-height: calc(100dvh - var(--sb)); }
+html.native .w-screen.fit { height: calc(100dvh - var(--sb)); }
+html.native .kit-gh { top: calc(var(--sticky-top, 0px) + var(--sb)); }

@@ -14,6 +14,7 @@ import { breakdownBar, setText } from './history.js';
 import { syncNow } from '../sync.js';
 import { playSound, unlockAudio, alarmOf } from '../sound.js';
 import { thumbOf, openViewer } from './pictures.js';
+import { nativeKeepAwake } from '../native.js';
 
 let active = null; // the workout in progress
 let summaryId = null; // the session just finished, shown until closed
@@ -902,8 +903,11 @@ export function miniTick() {
   }
 }
 
+let nativeAwake = false;
 async function keepAwake() {
-  if (!training().wake || !('wakeLock' in navigator) || wakeLock) return;
+  if (!training().wake) return;
+  if (!nativeAwake && (await nativeKeepAwake(true))) { nativeAwake = true; return; } // v39: in the Android app
+  if (nativeAwake || !('wakeLock' in navigator) || wakeLock) return;
   try {
     wakeLock = await navigator.wakeLock.request('screen');
     wakeLock.addEventListener('release', () => { wakeLock = null; });
@@ -911,6 +915,7 @@ async function keepAwake() {
 }
 
 export function releaseWake() {
+  if (nativeAwake) { nativeAwake = false; nativeKeepAwake(false); }
   if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
 }
 

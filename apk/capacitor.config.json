@@ -1,0 +1,11 @@
+{
+  "appId": "io.github.nannolo45.palestra",
+  "appName": "Palestra",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#151a1b"
+  },
+  "plugins": {
+    "SystemBars": { "insetsHandling": "native", "initialViewportFitValueHint": "cover" }
+  }
+}

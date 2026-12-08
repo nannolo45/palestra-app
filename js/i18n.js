@@ -743,6 +743,16 @@ Object.assign(en, {
   hereEnd: 'Drop here, at the end',
 });
 
+// v39: the Android app and offline start
+Object.assign(it, {
+  apkReady: 'C\'è Palestra {v} per Android.', apkGet: 'Scarica',
+  startFailed: 'Palestra non è riuscita ad aprirsi. I tuoi dati sono salvati sul telefono: riprova.', retry: 'Riprova',
+});
+Object.assign(en, {
+  apkReady: 'Palestra {v} for Android is out.', apkGet: 'Download',
+  startFailed: 'Palestra couldn\'t open. Your data is saved on the phone: try again.', retry: 'Try again',
+});
+
 export const DICTS = { it, en };
 
 export function getLang() {

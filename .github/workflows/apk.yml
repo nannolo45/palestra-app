@@ -1,0 +1,58 @@
+# Builds Palestra's Android app (apk/build.sh) on every push that changes the app, and puts it on the release
+# for its version (vNN, from APP_VERSION). The phone downloads it from
+# https://github.com/nannolo45/palestra-app/releases/latest/download/palestra.apk
+name: APK
+
+on:
+  push:
+    branches: [main]
+    paths: ['index.html', 'manifest.webmanifest', 'css/**', 'js/**', 'lib/**', 'fonts/**', 'icons/**', 'apk/**', '.github/workflows/apk.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+      - name: Build
+        env:
+          PALESTRA_KEYSTORE: ${{ secrets.PALESTRA_KEYSTORE }}
+          PALESTRA_KEYSTORE_PASSWORD: ${{ secrets.PALESTRA_KEYSTORE_PASSWORD }}
+          PALESTRA_KEY_ALIAS: ${{ secrets.PALESTRA_KEY_ALIAS }}
+        run: apk/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: palestra-apk
+          path: apk/out/palestra.apk
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$(cat apk/out/signing.txt)" != signed ]; then echo "::warning::Not released: add the PALESTRA_KEYSTORE secrets (see README)."; exit 0; fi
+          v="$(cat apk/out/version.txt)"
+          notes="$(grep "^| $v |" CHANGELOG.md | sed 's/^| v[0-9]* | //; s/ |$//' || true)"
+          [ -n "$notes" ] || notes="Palestra $v"
+          notes="$notes
+
+          Install: open https://github.com/${{ github.repository }}/releases/latest/download/palestra.apk on the phone."
+          if gh release view "$v" >/dev/null 2>&1; then
+            gh release upload "$v" apk/out/palestra.apk --clobber
+          else
+            gh release create "$v" apk/out/palestra.apk --target "$GITHUB_SHA" --title "Palestra $v" --notes "$notes" --latest
+          fi

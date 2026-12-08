@@ -32,11 +32,18 @@ export function isConfigured() {
 
 function branch() { return state.settings.branch || 'main'; }
 
-function api(path, init = {}) {
+// v39: a request that gets no answer (a gym basement with one bar of signal) gives up instead of holding the sync
+// forever; the changes stay on the phone and go up on the next try.
+const TIMEOUT = 45000; // the whole request, body included (the timer is not cleared: aborting a finished request does nothing)
+
+function api(path, init = {}, ms = TIMEOUT) {
   const s = state.settings;
   const url = `https://api.github.com/repos/${encodeURIComponent(s.owner.trim())}/${encodeURIComponent(s.repo.trim())}${path ? '/' + path : ''}`;
+  const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  if (ctl) setTimeout(() => ctl.abort(), ms);
   return fetch(url, {
     ...init,
+    ...(ctl ? { signal: ctl.signal } : {}),
     cache: 'no-store',
     headers: {
       Authorization: `Bearer ${s.token.trim()}`,
@@ -167,7 +174,7 @@ const photoIO = {
   async list(dir) { const l = await listDir(dir); return l.files; },
   async put(path, base64, sha) {
     const body = { message: `palestra: photo ${path}`, content: base64, branch: branch(), ...(sha ? { sha } : {}) };
-    const res = await api(`contents/${path}`, { method: 'PUT', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } });
+    const res = await api(`contents/${path}`, { method: 'PUT', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } }, 120000);
     if (!res.ok) throw fail(res);
   },
   async del(path, sha) {
@@ -175,7 +182,7 @@ const photoIO = {
     if (!res.ok && res.status !== 404) throw fail(res);
   },
   async raw(path) {
-    const res = await api(`contents/${path}?ref=${encodeURIComponent(branch())}`, { headers: { Accept: 'application/vnd.github.raw' } });
+    const res = await api(`contents/${path}?ref=${encodeURIComponent(branch())}`, { headers: { Accept: 'application/vnd.github.raw' } }, 120000);
     if (!res.ok) throw fail(res);
     return new Blob([await res.arrayBuffer()], { type: 'image/jpeg' });
   },
@@ -193,7 +200,7 @@ export function syncNow() {
       do {
         again = false;
         let dataListing = null;
-        try { dataListing = await listDir('data'); } catch (e) { if (e.code === 'auth' || e.code === 'forbidden') throw e; }
+        try { dataListing = await listDir('data'); } catch (e) { if (e.code === 'auth' || e.code === 'forbidden' || !(e instanceof SyncError)) throw e; }
         let newer = contractInData() > CONTRACT;
         for (const [c, path] of Object.entries(PATHS)) {
           const merged = await syncFile(path, state[c], dataListing, newer);
@@ -205,7 +212,7 @@ export function syncNow() {
         }
         // sessions, one file per month
         let sessListing = null;
-        try { sessListing = await listDir(SESSIONS_DIR); } catch (e) { if (e.code === 'auth' || e.code === 'forbidden') throw e; }
+        try { sessListing = await listDir(SESSIONS_DIR); } catch (e) { if (e.code === 'auth' || e.code === 'forbidden' || !(e instanceof SyncError)) throw e; }
         const months = new Set(state.sessions.map(monthOf));
         if (sessListing) for (const p of sessListing.files.keys()) { const m = p.match(/(\d{4}-\d{2})\.json$/); if (m) months.add(m[1]); }
         let all = [];
@@ -220,7 +227,8 @@ export function syncNow() {
       } while (again);
       return { ok: true };
     } catch (e) {
-      const code = e instanceof SyncError ? e.code : (e instanceof TypeError ? 'network' : 'unknown');
+      const offline = e instanceof TypeError || e?.name === 'AbortError' || e?.name === 'TimeoutError';
+      const code = e instanceof SyncError ? e.code : (offline ? 'network' : 'unknown');
       await saveMeta({ lastError: code });
       return { error: code };
     } finally {

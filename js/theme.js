@@ -1,6 +1,8 @@
 // Light, dark or automatic: the same as Everyday and Ricette (see the handover "user guides and the settings gear").
 // The choice stays on this device, in localStorage under "palestra-theme"; index.html applies it before the first paint
 // and the guide pages read the same key. The page carries a class on <html>: "light" or "dark".
+import { nativeBars } from './native.js';
+
 export const THEMES = ['auto', 'light', 'dark'];
 const KEY = 'palestra-theme';
 const MQ = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : null;
@@ -26,6 +28,7 @@ export function applyTheme(c = themeChoice()) {
   root.classList.toggle('dark', dark); root.classList.toggle('light', !dark);
   // every theme-color tag (index.html has one per system scheme, so a phone that reads them only at launch still matches)
   document.querySelectorAll('meta[name=theme-color]').forEach((m) => m.setAttribute('content', barColour(dark)));
+  nativeBars(workout || dark);
 }
 
 /** The workout screen is always dark, whatever the theme. */
