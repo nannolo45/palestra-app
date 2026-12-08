@@ -29,13 +29,14 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - uses: android-actions/setup-android@v3
       - name: Build
         env:
           PALESTRA_KEYSTORE: ${{ secrets.PALESTRA_KEYSTORE }}
           PALESTRA_KEYSTORE_PASSWORD: ${{ secrets.PALESTRA_KEYSTORE_PASSWORD }}
           PALESTRA_KEY_ALIAS: ${{ secrets.PALESTRA_KEY_ALIAS }}
-        run: apk/build.sh
+        run: |
+          export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          apk/build.sh
       - uses: actions/upload-artifact@v4
         with:
           name: palestra-apk
