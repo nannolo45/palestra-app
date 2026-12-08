@@ -555,7 +555,7 @@ function check(cond, msg) { if (cond) console.log(`  ok  ${msg}`); else { failur
   await page.click('[data-action=read]');
   await page.waitForSelector('.imp-day');
   const prev24 = await page.textContent('.imp-day');
-  check(prev24.includes('8/6/4 × 10/12/14 kg') && prev24.includes('3 × 8–12') && prev24.includes('a cedimento'), `import: sets that differ and a rep range to failure (${prev24.replace(/\s+/g, ' ')})`);
+  check(prev24.includes('8/6/4 × 10/12/14 kg') && prev24.includes('3 × max') && prev24.includes('a cedimento'), `import: sets that differ and a rep range to failure (v38: all to failure shows max) (${prev24.replace(/\s+/g, ' ')})`);
   check(prev24.includes('Ripetizioni e pesi per serie non sono tanti quanti'), 'import: 2 reps and 3 weights flagged');
   await shot('p8-import-sets', { fullPage: true });
   await page.click('[data-action=do-import]');
@@ -589,7 +589,7 @@ function check(cond, msg) { if (cond) console.log(`  ok  ${msg}`); else { failur
   check((await page.inputValue('[data-stepper=reps] input')) === '6' && (await page.inputValue('[data-stepper=weight] input')) === '12', 'set 2 starts from its own numbers, not the set before');
   await putOffUntil('.fail-tag');
   await page.waitForSelector('.fail-tag');
-  check((await page.textContent('.w-goal')).includes('Obiettivo 8–12'), 'to failure: the range shown');
+  check(!(await page.$('.w-goal')) && Boolean(await page.$('.fail-card')), 'to failure: no range, no reps (v38)');
   await shot('p11-failure');
   await page.click('[data-action=exit-trial]');
   await page.waitForSelector('.title');
@@ -1383,6 +1383,76 @@ function check(cond, msg) { if (cond) console.log(`  ok  ${msg}`); else { failur
   const b1 = await v37items('v37b');
   await dragTo('.row-grip[data-rgrip="1"]', '.rv-drop[data-drop="ins:0"]');
   check((await v37items('v37b')) === b1.split(',').reverse().join(','), 'the handle moves an exercise up');
+
+  // ---- v38: sets to failure: no rep target, the reps asked after; half the usual kg ----
+  console.log('v38');
+  await page.evaluate(async () => {
+    const st = await import('/js/store.js');
+    await st.saveSettings({ lang: 'it' });
+    st.upsert('exercises', { id: 'v38c', name: 'Curl cedimento', type: 'weights', equipment: 'dumbbell', muscles: [] });
+    st.upsert('exercises', { id: 'v38p', name: 'Panca cedimento', type: 'weights', equipment: 'machine', muscles: [] });
+    const now = Date.now();
+    const s = (id, start, ex, sets) => st.upsert('sessions', { id, routineId: 'v38r', start, end: start + 1800e3, sets: sets.map((x, i) => ({ exerciseId: ex, n: i + 1, dur: 40, ...x })) });
+    s('v38s1', now - 9 * 864e5, 'v38c', [{ reps: 10, weight: 12 }, { reps: 10, weight: 12 }, { reps: 9, weight: 12 }]);
+    s('v38s2', now - 4 * 864e5, 'v38c', [{ reps: 19, weight: 6, failure: true }, { reps: 17, weight: 6, failure: true }, { reps: 15, weight: 6, failure: true }]);
+    s('v38s3', now - 3 * 864e5, 'v38p', [{ reps: 10, weight: 40 }, { reps: 10, weight: 40 }]);
+    st.upsert('routines', { id: 'v38r', name: 'Cedimento', items: [{ exerciseId: 'v38c', sets: 3, reps: 10, weight: 6, rest: 60, failure: 'all' }, { exerciseId: 'v38p', sets: 2, reps: 10, weight: 40, rest: 60, failure: 'all' }] });
+  });
+  await go('#/start/v38r'); await page.waitForSelector('[data-action=go]'); await page.click('[data-action=go]');
+  await page.waitForSelector('[data-action=done]');
+  check(Boolean(await page.$('.fail-card')) && !(await page.$('[data-stepper=reps]')), 'v38: a set to failure has no reps on screen');
+  check((await page.textContent('.fail-beat b')).trim() === '19' && (await page.textContent('[data-action=done]')).includes('Ho finito'), 'it shows last time\'s 19 to beat, and "Ho finito"');
+  await shot('v38-set');
+  await fitsAt('v38: set to failure');
+  await page.click('[data-action=done]'); await page.waitForSelector('#modal[open] .rc-grid');
+  check(await page.$eval('#modal [data-rc-save]', (b) => b.disabled), 'nothing is saved until a number is picked');
+  check(Boolean(await page.$('#modal .rc-chip.was[data-rc-pick="19"]')), 'last time\'s number is outlined');
+  await page.click('#modal [data-rc-pick="21"]');
+  check((await page.textContent('#modal [data-rc-save]')).includes('21 × 6 kg'), 'Salva says what will be saved');
+  await shot('v38-how-many');
+  await page.click('#modal [data-rc-save]'); await page.waitForSelector('.ring');
+  check((await page.textContent('.fail-res')).includes('+2 sulla volta scorsa'), `the rest says how it went (${(await page.textContent('.fail-res')).trim()})`);
+  { const e = await page.evaluate(async () => (await import('/js/views/workout.js')).activeWorkout().log.at(-1)); check(e.reps === 21 && e.weight === 6 && e.failure === true, `logged 21 × 6, to failure (${JSON.stringify(e)})`); }
+  check((await nextCardText()).includes('da battere 17'), 'the next set has its own number to beat');
+  await shot('v38-rest');
+  await fitsAt('v38: rest after a set to failure');
+  await page.click('[data-action=end-rest]'); await page.waitForSelector('[data-action=done]');
+  await page.click('[data-action=done]'); await page.waitForSelector('#modal[open] .rc-grid');
+  await page.click('#modal [data-close]'); await page.waitForTimeout(150);
+  check((await page.evaluate(async () => (await import('/js/views/workout.js')).activeWorkout().log.length)) === 1 && Boolean(await page.$('.fail-card')), 'Annulla logs nothing and stays on the set');
+  await page.click('[data-action=done]'); await page.waitForSelector('#modal[open] .rc-grid');
+  await page.click('#modal [data-rc="1"]'); await page.click('#modal [data-rc="1"]'); await page.click('#modal [data-rc-save]'); await page.waitForSelector('.ring');
+  { const e = await page.evaluate(async () => (await import('/js/views/workout.js')).activeWorkout().log.at(-1)); check(e.reps === 18, `− / + start from the number to beat (${e.reps})`); }
+  await page.click('[data-action=end-rest]'); await page.waitForSelector('[data-action=done]');
+  await page.click('[data-action=done]'); await page.waitForSelector('#modal[open] .rc-grid'); await page.click('#modal [data-rc-pick="15"]'); await page.click('#modal [data-rc-save]'); await page.waitForSelector('.ring');
+  await page.click('[data-action=end-rest]'); await page.waitForSelector('[data-action=done]');
+  // the bench, never done to failure, still planned at the usual 40 kg: about half is offered
+  check((await page.textContent('h1.w-ex')).includes('Panca') && (await page.textContent('.sug-chip')).includes('20 kg'), 'first time to failure at the usual kg: "circa 20 kg" offered');
+  check(!(await page.$('.fail-beat')), 'no number to beat the first time');
+  await fitsAt('v38: first set to failure with the kg chip');
+  await page.click('[data-action=use-sug]');
+  check((await page.inputValue('[data-stepper=weight] input')) === '20', 'Usa puts 20 kg');
+  await page.click('[data-action=done]'); await page.waitForSelector('#modal[open] .rc-grid');
+  check(Boolean(await page.$('#modal [data-rc-pick="20"]')), 'the numbers sit around twice the usual reps');
+  await page.click('#modal [data-close]'); await page.waitForTimeout(100);
+  await page.evaluate(async () => { const st = await import('/js/store.js'); await st.kvDel('active'); });
+  await page.evaluate(async () => { const m = await import('/js/views/workout.js'); await m.initWorkout(); });
+
+  // the scheda editor: all to failure hides the reps and offers half the usual kg
+  await page.evaluate(async () => { (await import('/js/store.js')).upsert('routines', { id: 'v38e', name: 'Ed', items: [{ exerciseId: 'v38p', sets: 3, reps: 10, weight: 40, rest: 60 }] }); });
+  await go('#/routine/v38e'); await page.waitForSelector('.row-open');
+  await page.click('.row-open'); await page.waitForSelector('#modal [data-m=num]'); await page.click('#modal [data-m=num]');
+  await page.waitForSelector('#modal [name=failure]');
+  check(!(await page.$('#modal .fail-hint')), 'no hint while not to failure');
+  await page.selectOption('#modal [name=failure]', 'all'); await page.waitForSelector('#modal .fail-hint');
+  check(!(await page.$('#modal [data-stepper=reps]')) && (await page.textContent('#modal .fail-reps')).includes('fino a cedimento'), 'reps: fino a cedimento');
+  check((await page.textContent('#modal .fail-hint')).includes('circa 20 kg') && (await page.textContent('#modal .fail-hint')).includes('20 o più'), `half the kg, twice the reps (${(await page.textContent('#modal .fail-hint')).trim()})`);
+  await shot('v38-editor');
+  await overflowAt('v38 editor');
+  await page.click('#modal [data-fail-use]');
+  await page.click('#modal [value=save]'); await page.waitForTimeout(200);
+  { const it = await page.evaluate(async () => (await import('/js/store.js')).get('routines', 'v38e').items[0]); check(it.failure === 'all' && it.weight === 20 && !it.repsMax, `saved: all to failure at 20 kg (${JSON.stringify(it)})`); }
+  check((await page.textContent('.row-end b')).includes('3 × max · 20 kg'), 'the scheda shows 3 × max');
 
   // the ⋯ of the last workout in the list opens above it, not under the bar
   await go('#/plans'); await page.waitForSelector('[data-plan-menu]');

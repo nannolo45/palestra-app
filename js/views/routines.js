@@ -14,7 +14,7 @@ import { isWide } from '../shell.js';
 import {
   routines, exercises, routineMinutes, refreshEstimates, lastDone, whereText, placeOf, machineOf, training, measureLabel, typeLabel, places, sessions, bodyPrefs,
 } from '../data.js';
-import { moveItem, plannedAhead, measuresFor, defaultTargets, setsText, setsOf, setPlan, itemFromRows, variedSets, suggestWeight } from '../model.js';
+import { moveItem, plannedAhead, measuresFor, defaultTargets, setsText, setsOf, setPlan, itemFromRows, variedSets, suggestWeight, usualSet, failureSuggestion } from '../model.js';
 import { thumbOf, openViewer } from './pictures.js';
 import { activeInfo, allDays, plans, plansWith, savePlan, routineToText } from '../plans.js';
 import { listKit, colorOf } from '../ui/listkit.js';
@@ -698,22 +698,29 @@ async function editItem(routineId, index, draft = null) {
   } else {
     const timed = d.mode === 'time';
     const shape = timed ? 'same' : d.shape;
-    body = `${!timed ? segmented({ name: 'shape', value: shape, options: [['same', t('setsSame')], ['diff', t('setsDiff')]], label: t('setsShape') }) : ''}
+    // v38: every set to failure has no rep target, and goes lighter: about half the usual kg, twice the reps
+    const allFail = !timed && d.failure === 'all';
+    const usual = allFail && W ? usualSet(ex.id, live('sessions')) || (it.failure !== 'all' && Number(it.weight) > 0 ? { weight: Number(it.weight), reps: Number(it.reps) || null } : null) : null;
+    const fs = usual ? failureSuggestion(usual, kgStep) : null;
+    const failHint = fs && shape === 'same' && d.weight > fs.weight * 1.3
+      ? `<div class="fail-hint" data-fail-hint><p>${esc(t('failLighter', fmtNum(fs.weight), fmtNum(usual.weight)))} ${esc(t('failAim', fs.reps))}</p><button type="button" class="btn small yellow" data-fail-use="${fs.weight}">${esc(t('useKg', fmtNum(fs.weight)))}</button></div>` : '';
+    body = `${!timed ? `<label class="field"><span>${esc(t('failure'))}</span><select name="failure">${['none', 'all', 'last'].map((v) => `<option value="${v}" ${d.failure === v ? 'selected' : ''}>${esc(t(`failure_${v}`))}</option>`).join('')}</select></label>` : ''}
+      ${!timed ? segmented({ name: 'shape', value: shape, options: [['same', t('setsSame')], ['diff', t('setsDiff')]], label: t('setsShape') }) : ''}
       ${ex.type === 'bodyweight' && shape === 'same' ? segmented({ name: 'mode', value: timed ? 'time' : 'reps', options: [['reps', t('reps')], ['time', t('seconds')]], label: t('measureBy') }) : ''}
       ${shape === 'same' ? `${stepper({ name: 'sets', value: d.sets, step: 1, min: 1, label: t('sets') })}
         ${timed ? stepper({ name: 'seconds', value: d.seconds, step: 5, min: 5, unit: 's', label: t('seconds') })
+    : allFail ? `<div class="stepper fail-reps"><span class="stepper-label">${esc(t('reps'))}</span><b>${esc(t('repsToFailure'))}</b></div>`
     : `${stepper({ name: 'reps', value: d.reps, step: 1, min: 1, label: d.range ? t('repsFrom') : t('reps') })}
           ${toggle({ name: 'range', checked: d.range, label: t('repRange'), hint: t('repRangeHint') })}
           <div data-range ${d.range ? '' : 'hidden'}>${stepper({ name: 'repsMax', value: d.repsMax, step: 1, min: 1, label: t('repsTo') })}</div>`}
-        ${W ? stepper({ name: 'weight', value: d.weight, step: kgStep, min: 0, unit: 'kg', label: wLabel }) : ''}`
+        ${W ? stepper({ name: 'weight', value: d.weight, step: kgStep, min: 0, unit: 'kg', label: wLabel }) : ''}${failHint}`
     : `<div class="set-rows">${d.rows.map((row, i) => `<div class="set-row-edit"><b>${esc(t('setN', i + 1))}</b>
           ${stepper({ name: `r${i}`, value: row.reps, step: 1, min: 1, label: t('reps') })}
           ${W ? stepper({ name: `w${i}`, value: row.weight, step: kgStep, min: 0, unit: 'kg', label: wLabel }) : ''}
           ${d.rows.length > 1 ? `<button type="button" class="btn small ghost" data-del-row="${i}">${esc(t('removeSet'))}</button>` : ''}</div>`).join('')}</div>
         <button type="button" class="btn dashed wide" data-add-row>+ ${esc(t('addSetRow'))}</button>
         <p class="muted small">${esc(t('setsDiffHint'))}</p>`}
-      ${W && sug ? `<p class="muted small sug-line">${esc(t('sugFor', fmtNum(sug)))}</p>` : ''}
-      ${!timed ? `<label class="field"><span>${esc(t('failure'))}</span><select name="failure">${['none', 'all', 'last'].map((v) => `<option value="${v}" ${d.failure === v ? 'selected' : ''}>${esc(t(`failure_${v}`))}</option>`).join('')}</select></label>` : ''}
+      ${W && sug && !failHint ? `<p class="muted small sug-line">${esc(t('sugFor', fmtNum(sug)))}</p>` : ''}
       ${setRestField()}`;
   }
   const html = `<h2>${esc(ex.name)}</h2><p class="muted">${esc([typeLabel(ex), whereText(ex)].filter(Boolean).join(' · '))}</p>
@@ -761,6 +768,12 @@ async function editItem(routineId, index, draft = null) {
       again = d; close(null);
     }));
     form.querySelectorAll('[name=mode]').forEach((x) => x.addEventListener('change', redraw));
+    form.querySelector('[name=failure]')?.addEventListener('change', redraw); // v38: the reps and the kg hint follow it
+    form.querySelector('[data-fail-use]')?.addEventListener('click', (e) => {
+      const box = form.querySelector('[data-stepper=weight] input');
+      if (box) box.value = fmtNum(Number(e.currentTarget.dataset.failUse));
+      form.querySelector('[data-fail-hint]')?.remove();
+    });
     form.querySelector('[name=range]')?.addEventListener('change', () => { form.querySelector('[data-range]').hidden = !form.querySelector('[name=range]').checked; });
     form.querySelector('[data-add-row]')?.addEventListener('click', () => { read(); const l = d.rows[d.rows.length - 1]; d.rows.push({ ...l }); again = d; close(null); });
     form.querySelectorAll('[data-del-row]').forEach((b) => b.addEventListener('click', () => { read(); d.rows.splice(Number(b.dataset.delRow), 1); again = d; close(null); }));
@@ -780,7 +793,7 @@ async function editItem(routineId, index, draft = null) {
           next = itemFromRows(next, d.rows.map((row) => ({ reps: row.reps, ...(W ? { weight: row.weight } : {}) })));
         } else {
           next = itemFromRows(next, Array.from({ length: d.sets }, () => ({ reps: d.reps, ...(W ? { weight: d.weight } : {}) })));
-          if (d.range && d.repsMax > d.reps) next.repsMax = d.repsMax;
+          if (d.range && d.repsMax > d.reps && d.failure !== 'all') next.repsMax = d.repsMax;
         }
         if (d.mode !== 'time' && d.failure !== 'none') next.failure = d.failure;
         next.rest = d.rest ?? 0;

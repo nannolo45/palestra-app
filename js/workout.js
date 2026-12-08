@@ -1,7 +1,7 @@
 // The workout in progress. Everything runs from timestamps, so a locked phone or a reload loses nothing:
 // the state is saved after every step and picked up again on start.
 import { kvGet, kvSet, kvDel, uid } from './store.js';
-import { setsOf, setPlan, variedSets } from './model.js';
+import { setsOf, setPlan, variedSets, failureBeat } from './model.js';
 
 /**
  * One step per set (or one per cardio item), in routine order. A rep range starts from what was done last time in
@@ -28,11 +28,13 @@ export function buildSteps(routine, exercises, sessions = []) {
       const sp = setPlan(it, n);
       let reps = sp.reps;
       if (sp.repsMax && last && last[n - 1] && Number(last[n - 1].reps) > 0) reps = Math.min(sp.repsMax, Math.max(1, Number(last[n - 1].reps)));
+      // v38: a set to failure has no target; it shows what that set did last time, to beat
+      const beat = sp.failure && sp.seconds == null ? failureBeat(ex.id, n, sessions) : null;
       steps.push({
         itemIndex, exerciseId: ex.id, kind: 'set', n, of: sets,
         plan: {
           reps, seconds: sp.seconds, weight: ex.type === 'weights' ? sp.weight || 0 : null, rest: it.rest,
-          ...(sp.repsMax ? { repsMin: sp.reps, repsMax: sp.repsMax } : {}), ...(sp.failure ? { failure: true } : {}), ...(variedSets(it) ? { varied: true } : {}),
+          ...(sp.repsMax ? { repsMin: sp.reps, repsMax: sp.repsMax } : {}), ...(sp.failure ? { failure: true } : {}), ...(beat ? { beat: beat.reps } : {}), ...(variedSets(it) ? { varied: true } : {}),
         },
         ...after,
       });
@@ -117,6 +119,7 @@ export function completeStep(w, values = {}, now = Date.now()) {
     if (step.plan.seconds != null) entry.seconds = Number(values.seconds ?? step.plan.seconds);
     else entry.reps = Number(values.reps ?? step.plan.reps);
     if (step.plan.weight != null) entry.weight = Number(values.weight ?? step.plan.weight);
+    if (step.plan.failure) entry.failure = true; // v38: so "da battere" and the usual weight can tell them apart
   }
   const log = [...w.log, entry];
   const breakdown = { ...w.breakdown, work: w.breakdown.work + dur };

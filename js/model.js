@@ -103,9 +103,10 @@ export function setsText(it, withKg = true) {
   const rows = Array.from({ length: n }, (_, i) => setPlan(it, i + 1));
   const sameAmount = rows.every((r) => r.reps === rows[0].reps && r.seconds === rows[0].seconds);
   const sameKg = rows.every((r) => r.weight === rows[0].weight);
-  const amount = (r) => (r.seconds != null ? `${r.seconds} s` : `${r.reps ?? '–'}${r.repsMax ? `–${r.repsMax}` : ''}`);
+  // v38: every set to failure has no rep target: "3 × max"
+  const amount = (r) => (r.seconds != null ? `${r.seconds} s` : it.failure === 'all' ? 'max' : `${r.reps ?? '–'}${r.repsMax ? `–${r.repsMax}` : ''}`);
   const kg = withKg && rows.some((r) => r.weight) ? (sameKg ? `${kgTxt(rows[0].weight)} kg` : `${rows.map((r) => kgTxt(r.weight)).join('/')} kg`) : '';
-  if (sameAmount) return `${n} × ${amount(rows[0])}${kg ? ` · ${kg}` : ''}`;
+  if (sameAmount || (it.failure === 'all' && rows[0].seconds == null)) return `${n} × ${amount(rows[0])}${kg ? ` · ${kg}` : ''}`;
   return `${rows.map((r) => (r.seconds != null ? r.seconds : r.reps)).join('/')}${rows[0].seconds != null ? ' s' : ''}${kg ? ` × ${kg}` : ''}`;
 }
 
@@ -125,6 +126,46 @@ export function setsImportText(it, withKg = true) {
   if (it.failure === 'all') out += ' cedimento';
   if (it.failure === 'last') out += ' ultima a cedimento';
   return out;
+}
+
+// ---- to failure (v38) ----
+
+/**
+ * The reps to beat in set n of an exercise done to failure: that set (or the last one, if there were fewer) of the
+ * newest finished session in which the exercise had sets to failure. null when it was never done to failure.
+ */
+export function failureBeat(exerciseId, n, sessions = []) {
+  const s = [...sessions].filter((x) => !x.deleted && x.end && (x.sets || []).some((y) => y.exerciseId === exerciseId && y.failure)).sort((a, b) => b.start - a.start)[0];
+  if (!s) return null;
+  const sets = s.sets.filter((y) => y.exerciseId === exerciseId && y.failure);
+  const e = sets.find((y) => y.n === n) || sets[sets.length - 1];
+  return e && Number(e.reps) > 0 ? { reps: Number(e.reps), weight: e.weight ?? null } : null;
+}
+
+/** The usual (not to failure) numbers of an exercise: {weight, reps} of the heaviest set of the newest such session. */
+export function usualSet(exerciseId, sessions = []) {
+  const s = [...sessions].filter((x) => !x.deleted && x.end && (x.sets || []).some((y) => y.exerciseId === exerciseId && !y.failure && Number(y.weight) > 0)).sort((a, b) => b.start - a.start)[0];
+  if (!s) return null;
+  const sets = s.sets.filter((y) => y.exerciseId === exerciseId && !y.failure && Number(y.weight) > 0);
+  const top = sets.reduce((a, y) => (Number(y.weight) > Number(a.weight) ? y : a), sets[0]);
+  return { weight: Number(top.weight), reps: Number(top.reps) || null };
+}
+
+/**
+ * To failure you go lighter: about half the usual weight, for about twice the reps. usual = {weight, reps};
+ * step = the exercise's weight step. Returns {weight, reps} or null.
+ */
+export function failureSuggestion(usual, step = 2.5) {
+  if (!usual || !(Number(usual.weight) > 0)) return null;
+  const weight = Math.max(step, roundStep(Number(usual.weight) / 2, step));
+  return { weight, reps: Number(usual.reps) > 0 ? Number(usual.reps) * 2 : 20 };
+}
+
+/** The numbers shown on "Quante ne hai fatte?": ten in a row around the one to beat (or the plan's). */
+export function repChoices(center) {
+  const c = Math.max(1, Math.round(Number(center) || 10));
+  const from = Math.max(1, c - 4);
+  return Array.from({ length: 10 }, (_, i) => from + i);
 }
 
 /** Do the sets of an item differ from each other? */
@@ -309,7 +350,8 @@ export function lastResult(item, ex, sessions, now) {
     const under = sets.filter((x, i) => (Number(x.seconds) || 0) < (setPlan(item, i + 1).seconds || 0)).length;
     return { complete: sets.length >= wantSets && under === 0, short: under ? { kind: 'seconds', under, of: sets.length, goal: setPlan(item, 1).seconds } : null, session: s };
   }
-  const under = sets.filter((x, i) => (Number(x.reps) || 0) < (setPlan(item, i + 1).reps || 0)).length;
+  // v38: a set to failure has no target, so it is never short
+  const under = sets.filter((x, i) => !setPlan(item, i + 1).failure && (Number(x.reps) || 0) < (setPlan(item, i + 1).reps || 0)).length;
   const maxW = Math.max(0, ...sets.map((x) => Number(x.weight) || 0));
   const minW = Math.min(...sets.map((x) => Number(x.weight) || 0));
   let short = null;
@@ -319,7 +361,7 @@ export function lastResult(item, ex, sessions, now) {
   const max = setPlan(item, 1).repsMax;
   let top = null;
   if (max) {
-    const below = sets.filter((x) => (Number(x.reps) || 0) < max).length;
+    const below = sets.filter((x, i) => !setPlan(item, i + 1).failure && (Number(x.reps) || 0) < max).length;
     top = sets.length >= wantSets && !below;
     if (!top && !short) short = { kind: 'top', under: below, of: sets.length, goal: max };
   }
@@ -347,6 +389,7 @@ export function increaseProposals(routine, exercises, sessions, settings = DEFAU
     const inc = ex.increase || { mode: 'type' };
     if (inc.mode === 'off') { out.excluded.push(ex.id); return; }
     if (ex.type === 'bodyweight' && setPlan(item, 1).seconds != null) { out.timed.push(ex.id); return; }
+    if (item.failure === 'all') return; // v38: no target to reach; "la prossima volta" after the exercise decides
     const cat = increaseCategory(ex);
     const step = inc.mode === 'custom' ? Number(inc.step) : Number(steps[cat]);
     if (!step || step <= 0) { out.excluded.push(ex.id); return; }
@@ -417,7 +460,7 @@ export function nextOptions(item, ex, settings = DEFAULT_INCREASE) {
       out.push({ key: 'weight', field: 'weight', from, to: roundStep(from + by, 0.25), by });
     }
     if (p.seconds != null) out.push({ key: 'more', field: 'seconds', from: p.seconds, to: p.seconds + 5, by: 5 });
-    else {
+    else if (item.failure === 'all' && ex.type === 'weights') { /* v38: to failure there's no rep target to raise */ } else {
       const by = ex.type === 'bodyweight' ? Math.max(1, Math.round(custom ?? (Number(steps.bodyweight) || 1))) : 1;
       out.push({ key: 'more', field: 'reps', from: p.reps || 0, to: (p.reps || 0) + by, by });
     }
