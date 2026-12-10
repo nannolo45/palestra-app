@@ -428,7 +428,7 @@ function check(cond, msg) { if (cond) console.log(`  ok  ${msg}`); else { failur
   await page.waitForSelector('.more-q');
   check((await page.textContent('.w-main')).includes('Finito?'), 'after the last set: Finito?');
   await page.click('[data-action=add-ex]');
-  await page.click('#modal .pick:has-text("Plank")');
+  await page.click('#modal [data-pick]:has-text("Plank")');
   await page.waitForSelector('.w-card.next');
   check((await page.textContent('.w-card.next')).includes('aggiunto'), 'the added exercise comes next');
   await page.click('[data-action=end-rest]');
@@ -1486,6 +1486,23 @@ function check(cond, msg) { if (cond) console.log(`  ok  ${msg}`); else { failur
   await page.click('[data-action=fix-times]'); await page.waitForSelector('#modal[open] [data-stepper=ftmin]');
   await page.fill('#modal [data-stepper=ftmin] input', '75'); await page.click('#modal [data-ft=save]'); await page.waitForTimeout(200);
   check((await page.evaluate(async () => (await import('/js/store.js')).get('sessions', 'v40s').minutes)) === 75, 'v40: the minutes typed by hand');
+  // the catalogue in the pickers: Cambia esercizio and Aggiungi esercizio find it, and picking one makes it yours
+  await go('#/routine/v38r'); await page.waitForSelector('.row-open[data-item="0"]');
+  await page.click('.row-open[data-item="0"]'); await page.waitForSelector('#modal[open] [data-m=swap]');
+  await page.click('#modal [data-m=swap]'); await page.waitForSelector('#modal [data-cat]');
+  check(Boolean(await page.$('#modal .ax-gh:has-text("dal catalogo")')), 'v40: Cambia esercizio shows the same muscles from the catalogue');
+  await page.fill('#sx-q', 'pendulum'); await page.waitForSelector('#modal [data-cat="x_pendulum_squat"]');
+  await overflowAt('v40 swap with the catalogue');
+  await shot('v40-swap-catalogue');
+  await page.click('#modal [data-cat="x_pendulum_squat"]'); await page.waitForTimeout(250);
+  { const r = await page.evaluate(async () => { const st = await import('/js/store.js'); const it = st.get('routines', 'v38r').items[0]; const ex = st.get('exercises', it.exerciseId); return { name: ex.name, cat: ex.catalogId, sets: it.sets }; });
+    check(r.name === 'Pendulum squat' && r.cat === 'x_pendulum_squat' && r.sets === 3, `v40: a catalogue exercise becomes yours and takes the place (${JSON.stringify(r)})`); }
+  { const n0 = await page.evaluate(async () => (await import('/js/store.js')).get('routines', 'v38r').items.length);
+    await page.click('[data-action=rv-add]'); await page.waitForSelector('#modal[open] #ax-q');
+    await page.fill('#ax-q', 'rematore'); await page.waitForSelector('#modal [data-cat]');
+    await page.click('#modal [data-cat] >> nth=0'); await page.click('#modal [data-ax-ok]'); await page.waitForTimeout(250);
+    const r = await page.evaluate(async () => { const st = await import('/js/store.js'); const items = st.get('routines', 'v38r').items; return { n: items.length, name: st.get('exercises', items.at(-1).exerciseId)?.name }; });
+    check(r.n === n0 + 1 && /^Rematore/.test(r.name || ''), `v40: Aggiungi esercizio adds from the catalogue (${JSON.stringify(r)})`); }
 
   // the scheda editor: all to failure hides the reps and offers half the usual kg
   await page.evaluate(async () => { (await import('/js/store.js')).upsert('routines', { id: 'v38e', name: 'Ed', items: [{ exerciseId: 'v38p', sets: 3, reps: 10, weight: 40, rest: 60 }] }); });

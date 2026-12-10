@@ -2,7 +2,7 @@
 // Dark, big, screen kept on, works offline. All timing comes from timestamps (see workout.js).
 import { state, get, upsert, live, pref, setPref, uid } from '../store.js';
 import { routineIn, routineGymId, alternatives, gyms, gymName, gymById, fitItem } from '../gyms.js';
-import { t } from '../i18n.js';
+import { t, getLang } from '../i18n.js';
 import { esc, fmtNum, clock, num, timeOfDay, minText } from '../ui/format.js';
 import { icon } from '../ui/icons.js';
 import { stepper, bindSteppers, stepVal } from '../ui/parts.js';
@@ -15,6 +15,8 @@ import { syncNow } from '../sync.js';
 import { playSound, unlockAudio, alarmOf } from '../sound.js';
 import { thumbOf, openViewer } from './pictures.js';
 import { nativeKeepAwake } from '../native.js';
+import { catalogList, catalogFor, catRow, adopt, matches } from '../ui/expick.js';
+import { regionOf, regionColor, regionName } from '../body.js';
 
 let active = null; // the workout in progress
 let summaryId = null; // the session just finished, shown until closed
@@ -485,18 +487,27 @@ function showExtra(view, step, v) {
 /** + Un esercizio: one of yours, right after; it starts from last time's numbers. */
 async function pickExtraExercise() {
   const list = live('exercises').sort((a, b) => String(a.name).localeCompare(b.name));
+  const cat = await catalogList();
+  const own = (e) => `<button type="button" class="ax-row" data-pick="${esc(e.id)}" style="--c:${regionColor(regionOf(e))}"><span class="dot"></span><span class="tx"><b>${esc(e.name)}</b><small>${esc(whereText(e) || '')}</small></span></button>`;
+  const body = (q) => {
+    const a = q ? list.filter((e) => matches(e, q, whereText(e))) : list;
+    const c = q ? catalogFor(cat, { q, limit: 40 }).concat(catalogFor(cat, { q, cardio: true, limit: 10 })) : [];
+    if (!a.length && !c.length) return `<p class="muted ax-none">${esc(t('noneFound'))}</p>`;
+    return `${a.length ? `<div class="ax-gh static">${esc(t('yourExercises'))} <small>${a.length}</small></div><div class="ax-list">${a.map(own).join('')}</div>` : ''}
+      ${c.length ? `<div class="ax-gh static">${esc(t('fromCatalogueH'))} <small>${c.length}</small></div><div class="ax-list">${c.map((x) => catRow(x)).join('')}</div>` : ''}
+      ${q ? '' : `<p class="muted small ax-hint">${esc(t('searchAllHint', cat.length))}</p>`}`;
+  };
   const html = `<h2>${esc(t('addExTitle'))}</h2>
-    <label class="search">${icon('search', 18)}<span class="sr">${esc(t('searchExercises'))}</span><input id="ax-q" type="search" placeholder="${esc(t('searchExercises'))}" autocomplete="off"></label>
-    <div class="pick-list" data-list>${list.map((e) => `<button type="button" class="row pick" data-pick="${esc(e.id)}"><span class="row-text"><span class="row-title">${esc(e.name)}</span><span class="row-sub">${esc(whereText(e) || '')}</span></span></button>`).join('')}</div>
+    <label class="search">${icon('search', 18)}<span class="sr">${esc(t('searchExercises'))}</span><input id="ax-q" type="search" placeholder="${esc(t('searchAllEx'))}" autocomplete="off"></label>
+    <div class="ax-body tall" data-ax-body>${body('')}</div>
     <p class="muted small">${esc(t('addExHint'))}</p>
     <div class="button-row"><button type="button" class="btn ghost" data-close>${esc(t('cancel'))}</button></div>`;
-  const id = await openSheet(html, (form, close) => {
-    form.querySelector('#ax-q').addEventListener('input', (e) => {
-      const q = e.target.value.trim().toLowerCase();
-      form.querySelectorAll('[data-pick]').forEach((b) => { b.hidden = q && !b.textContent.toLowerCase().includes(q); });
-    });
-    form.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => close(b.dataset.pick)));
+  const got = await openSheet(html, (form, close) => {
+    const box = form.querySelector('[data-ax-body]');
+    form.querySelector('#ax-q').addEventListener('input', (e) => { box.innerHTML = body(e.target.value.trim()); });
+    box.addEventListener('click', (e) => { const b = e.target.closest('[data-pick],[data-cat]'); if (b) close(b.dataset.pick ? { id: b.dataset.pick } : { cat: b.dataset.cat }); });
   });
+  const id = got?.id || (got?.cat ? adopt(cat, got.cat)?.id : null);
   if (!id || !active) return;
   const ex = get('exercises', id);
   const lastS = [...live('sessions')].filter((x) => x.end && (x.sets || []).some((y) => y.exerciseId === id)).sort((a, b) => b.start - a.start)[0];
@@ -508,42 +519,68 @@ async function pickExtraExercise() {
   toast(t('addedEx', ex.name));
 }
 
-/** "Ho fatto un altro esercizio": the scheda's alternative first, then the same muscles, then any of yours. */
+/**
+ * "Ho fatto un altro esercizio": the search on top; under it the scheda's alternative and the same muscles (yours,
+ * then the catalogue's), then the rest of yours for that part of the body. Searching covers yours and the whole
+ * catalogue (v40); the sheet keeps its height while you type, so the list doesn't jump under the keyboard.
+ */
 async function pickOtherExercise(step, ex) {
   const r = state.routines.find((x) => x.id === active.routineId);
   const it = r?.items?.[step.itemIndex] || {};
   const orig = step.swappedFrom ? state.exercises.find((e) => e.id === step.swappedFrom) : ex;
   const gid = active.gymId || routineGymId(r);
+  const cat = await catalogList();
   const sugg = [];
   const alt = it.alternative && get('exercises', it.alternative);
   if (alt && alt.id !== ex.id) sugg.push({ ex: alt, why: t('schedaAlternative') });
-  for (const a of alternatives(orig, gid, 4)) {
+  for (const a of alternatives(orig, gid, 6)) {
     const n = a.ex ? a.ex.name : a.builtin.name;
     if (sugg.some((x) => (x.ex ? x.ex.name : x.builtin.name) === n) || (a.ex && a.ex.id === ex.id)) continue;
     sugg.push({ ...a, why: t('sameMuscles') });
   }
+  const shown = sugg.slice(0, 6);
   const mine = live('exercises').filter((e) => e.type !== 'cardio' && e.id !== ex.id).sort((a, b) => String(a.name).localeCompare(b.name));
+  const reg = regionOf(orig || ex);
   const lastOf = (id) => { const s = [...live('sessions')].filter((x) => x.end && (x.sets || []).some((y) => y.exerciseId === id)).sort((a, b) => b.start - a.start)[0]; return s ? s.sets.filter((y) => y.exerciseId === id) : null; };
   const lastText = (e) => { const l = lastOf(e.id); return l ? t('lastTimeShort', `${l.length} × ${l[0].reps ?? `${l[0].seconds} s`}${l[0].weight ? ` · ${fmtNum(Math.max(...l.map((y) => y.weight || 0)))} kg` : ''}`) : ''; };
+  const own = (e) => `<button type="button" class="ax-row" data-pick="${esc(e.id)}" style="--c:${regionColor(regionOf(e))}"><span class="dot"></span><span class="tx"><b>${esc(e.name)}</b><small>${esc(whereText(e) || '')}</small></span><span class="mn">${esc(lastText(e) || t('neverDone'))}</span></button>`;
+  const head = (txt, n) => `<div class="ax-gh static">${esc(txt)}${n != null ? ` <small>${n}</small>` : ''}</div>`;
+  const body = (q) => {
+    if (q) {
+      const a = mine.filter((e) => matches(e, q, whereText(e)));
+      const c = catalogFor(cat, { q, limit: 40 });
+      if (!a.length && !c.length) return `<p class="muted ax-none">${esc(t('noneFound'))}</p>`;
+      return `${a.length ? `${head(t('yourExercises'), a.length)}<div class="ax-list">${a.map(own).join('')}</div>` : ''}
+        ${c.length ? `${head(t('fromCatalogueH'), c.length)}<div class="ax-list">${c.map((x) => catRow(x)).join('')}</div>` : ''}`;
+    }
+    const sugHtml = shown.map((x, i) => { const e = x.ex; const n = e ? e.name : x.builtin.name; return `<button type="button" class="ax-row" data-sug="${i}" style="--c:${regionColor(reg)}"><span class="dot"></span><span class="tx"><b>${esc(n)}${i === 0 ? ` <span class="badge-mini">${esc(t('suggested'))}</span>` : ''}</b><small>${esc([x.why, e ? lastText(e) : t('newForYou')].filter(Boolean).join(' · '))}</small></span></button>`; }).join('');
+    const skip = shown.map((x) => (x.ex ? x.ex.name : x.builtin.name));
+    const c = catalogFor(cat, { like: orig || ex, limit: 8, skipNames: skip });
+    const inReg = mine.filter((e) => regionOf(e) === reg && !shown.some((x) => x.ex && x.ex.id === e.id));
+    return `${sugHtml ? `${head(t('suggestedH'))}<div class="ax-list">${sugHtml}</div>` : ''}
+      ${c.length ? `${head(t('sameMusclesCat'), c.length)}<div class="ax-list">${c.map((x) => catRow(x)).join('')}</div>` : ''}
+      ${inReg.length ? `${head(t('yoursIn', regionName(reg, getLang())), inReg.length)}<div class="ax-list">${inReg.map(own).join('')}</div>` : ''}
+      <p class="muted small ax-hint">${esc(t('searchAllHint', cat.length))}</p>`;
+  };
   const html = `<h2>${esc(t('whatDidYouDo'))}</h2><p class="muted small">${esc(t('insteadOf', orig?.name || ''))}</p>
-    <div class="pick-list">${sugg.slice(0, 4).map((x, i) => { const e = x.ex; const n = e ? e.name : x.builtin.name; return `<button type="button" class="row pick" data-sug="${i}"><span class="row-text"><span class="row-title">${esc(n)}${i === 0 ? ` <span class="badge-mini">${esc(t('suggested'))}</span>` : ''}</span><span class="row-sub">${esc([x.why, e ? lastText(e) : t('newForYou')].filter(Boolean).join(' · '))}</span></span></button>`; }).join('')}</div>
-    <label class="search">${icon('search', 18)}<span class="sr">${esc(t('searchExercises'))}</span><input id="ox-q" type="search" placeholder="${esc(t('searchAllYours'))}" autocomplete="off"></label>
-    <div class="pick-list" data-list hidden>${mine.map((e) => `<button type="button" class="row pick" data-pick="${esc(e.id)}"><span class="row-text"><span class="row-title">${esc(e.name)}</span><span class="row-sub">${esc(lastText(e) || whereText(e) || '')}</span></span></button>`).join('')}</div>
+    <label class="search">${icon('search', 18)}<span class="sr">${esc(t('searchExercises'))}</span><input id="ox-q" type="search" placeholder="${esc(t('searchAllEx'))}" autocomplete="off"></label>
+    <div class="ax-body tall" data-ox-body>${body('')}</div>
     <div class="button-row"><button type="button" class="btn ghost" data-close>${esc(t('cancel'))}</button></div>`;
   const got = await openSheet(html, (form, close) => {
-    const list = form.querySelector('[data-list]');
-    form.querySelector('#ox-q').addEventListener('input', (e) => {
-      const q = e.target.value.trim().toLowerCase();
-      list.hidden = !q;
-      list.querySelectorAll('[data-pick]').forEach((b) => { b.hidden = q && !b.textContent.toLowerCase().includes(q); });
+    const box = form.querySelector('[data-ox-body]');
+    form.querySelector('#ox-q').addEventListener('input', (e) => { box.innerHTML = body(e.target.value.trim()); });
+    box.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-sug],[data-pick],[data-cat]');
+      if (!b) return;
+      if (b.dataset.sug != null) close({ sug: Number(b.dataset.sug) });
+      else if (b.dataset.pick) close({ id: b.dataset.pick });
+      else close({ cat: b.dataset.cat });
     });
-    form.querySelectorAll('[data-sug]').forEach((b) => b.addEventListener('click', () => close({ sug: Number(b.dataset.sug) })));
-    form.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => close({ id: b.dataset.pick })));
   });
   if (!got || !active) return;
-  let other = got.id ? get('exercises', got.id) : sugg[got.sug]?.ex;
+  let other = got.id ? get('exercises', got.id) : got.cat ? adopt(cat, got.cat) : shown[got.sug]?.ex;
   if (!other && got.sug != null) {
-    const b = sugg[got.sug].builtin;
+    const b = shown[got.sug].builtin;
     other = live('exercises').find((e) => e.name.toLowerCase() === b.name.toLowerCase())
       || upsert('exercises', { id: uid(), name: b.name, type: b.type, ...(b.equipment ? { equipment: b.equipment } : {}), muscles: b.muscles.slice(), defaultRest: training().rest, notes: '', increase: { mode: 'type' } });
   }

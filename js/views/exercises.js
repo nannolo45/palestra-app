@@ -163,7 +163,7 @@ function catalogView() {
         box.innerHTML = `<p class="muted small">${esc(t('nFound', found.length))}</p>
           <div class="card list">${found.slice(0, C.limit).map((c) => {
             const yours = yoursFor(c, mineNow);
-            const th = picturesOn() ? frameUrl({ id: c.id, n: c.n }, 0) : '';
+            const th = picturesOn() && c.n ? frameUrl({ id: c.id, n: c.n }, 0) : '';
             return `<div class="row list-row cat-row">
               ${th ? `<span class="thumb"><img src="${esc(th)}" alt="" loading="lazy"></span>` : `<span class="cat-dot" style="background:${regionColor(c.region)}"></span>`}
               <span class="row-text"><span class="row-title">${esc(nameIn(c, lang))}</span><span class="row-sub">${esc([c.muscle ? muscleName(c.muscle, lang) : regionName(c.region, lang), c.type === 'weights' ? t(`eq_${c.equipment}`) : t(`type_${c.type}`)].filter(Boolean).join(' · '))}</span></span>

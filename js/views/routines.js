@@ -18,6 +18,7 @@ import { moveItem, plannedAhead, measuresFor, defaultTargets, setsText, setsOf, 
 import { thumbOf, openViewer } from './pictures.js';
 import { activeInfo, allDays, plans, plansWith, savePlan, routineToText } from '../plans.js';
 import { listKit, colorOf } from '../ui/listkit.js';
+import { catalogList, catalogFor, catRow, adopt, matches } from '../ui/expick.js';
 
 const rerender = () => window.dispatchEvent(new CustomEvent('palestra:render'));
 
@@ -615,23 +616,26 @@ function lastShort(ex) {
 
 async function addItem(routineId) {
   const list = exercises();
+  const cat = await catalogList();
   const inR = new Set((get('routines', routineId)?.items || []).map((x) => x.exerciseId));
   const sel = [];
   const keys = [...REGION_KEYS, 'unsorted'];
   const body = (q) => {
-    const norm = (x) => String(x || '').toLowerCase();
-    const groups = keys.map((k) => [k, list.filter((ex) => regionOf(ex) === k && (!q || norm(ex.name).includes(q) || norm(whereText(ex)).includes(q)))]).filter(([, xs]) => xs.length);
-    if (!groups.length) return `<p class="muted">${esc(t('noneFound'))}</p>`;
+    const groups = keys.map((k) => [k, list.filter((ex) => regionOf(ex) === k && (!q || matches(ex, q, whereText(ex))))]).filter(([, xs]) => xs.length);
+    // v40: searching covers the catalogue too; what is ticked there becomes one of yours when added
+    const c = q ? catalogFor(cat, { q, limit: 40 }).concat(catalogFor(cat, { q, cardio: true, limit: 10 })) : [];
+    const catHtml = c.length ? `<div class="ax-gh static">${esc(t('fromCatalogueH'))} <small>${c.length}</small></div><div class="ax-list">${c.map((x) => catRow(x, { sel: sel.includes(`cat:${x.id}`) })).join('')}</div>` : '';
+    if (!groups.length) return q ? catHtml || `<p class="muted ax-none">${esc(t('noneFound'))}</p>` : `<p>${esc(t('noExercisesYet'))}</p><p class="muted small ax-hint">${esc(t('searchAllHint', cat.length))}</p>`;
     return groups.map(([k, xs]) => {
       const closed = !q && addClosed.has(k);
       return `<button type="button" class="ax-gh${closed ? ' closed' : ''}" data-ax-g="${k}" aria-expanded="${!closed}" style="--c:${regionColor(k)}"><i></i>${esc(regionName(k, getLang()))}<small>${xs.length}</small>${icon('chevronDown', 16, 'class="chev"')}</button>
         ${closed ? '' : `<div class="ax-list">${xs.map((ex) => `<button type="button" class="ax-row${sel.includes(ex.id) ? ' sel' : ''}" data-pick="${esc(ex.id)}" aria-pressed="${sel.includes(ex.id)}" style="--c:${regionColor(k)}"><span class="dot"></span>
           <span class="tx"><b>${esc(ex.name)}${inR.has(ex.id) ? ` <em>· ${esc(t('alreadyIn'))}</em>` : ''}</b><small>${esc([whereText(ex) || typeLabel(ex), lastShort(ex)].filter(Boolean).join(' · '))}</small></span><span class="ck">${icon('check', 14)}</span></button>`).join('')}</div>`}`;
-    }).join('');
+    }).join('') + catHtml + (q ? '' : `<p class="muted small ax-hint">${esc(t('searchAllHint', cat.length))}</p>`);
   };
   const html = `<h2>${esc(t('addExercise'))}</h2>
-    <label class="search">${icon('search', 18)}<span class="sr">${esc(t('searchExercises'))}</span><input id="ax-q" type="search" placeholder="${esc(t('searchExercisePh'))}" autocomplete="off"></label>
-    <div class="ax-body" data-ax-body>${list.length ? body('') : `<p>${esc(t('noExercisesYet'))}</p>`}</div>
+    <label class="search">${icon('search', 18)}<span class="sr">${esc(t('searchExercises'))}</span><input id="ax-q" type="search" placeholder="${esc(t('searchAllEx'))}" autocomplete="off"></label>
+    <div class="ax-body tall" data-ax-body>${body('')}</div>
     <div class="ax-links"><a href="#/exercises?cat=1" data-close>${esc(t('fromCatalogue'))} ›</a><a href="#/exercise/new?then=${encodeURIComponent(routineId)}" data-close>＋ ${esc(t('newExercise'))}</a></div>
     <div class="button-row ax-foot"><button type="button" class="btn primary big" data-ax-ok disabled>${esc(t('pickOneOrMore'))}</button><button type="button" class="btn ghost" data-close>${esc(t('cancel'))}</button></div>`;
   const ok = await openSheet(html, (form, close) => {
@@ -641,16 +645,16 @@ async function addItem(routineId) {
       const b = form.querySelector('[data-ax-ok]');
       b.disabled = !sel.length; b.textContent = sel.length ? t('addN', sel.length) : t('pickOneOrMore');
     };
-    form.querySelector('#ax-q').addEventListener('input', (e) => { q = e.target.value.trim().toLowerCase(); draw(); });
+    form.querySelector('#ax-q').addEventListener('input', (e) => { q = e.target.value.trim(); draw(); });
     form.addEventListener('click', (e) => {
       const g = e.target.closest('[data-ax-g]');
       if (g) { addClosed.has(g.dataset.axG) ? addClosed.delete(g.dataset.axG) : addClosed.add(g.dataset.axG); draw(); return; }
-      const r = e.target.closest('[data-pick]');
-      if (r) { const id = r.dataset.pick; const k = sel.indexOf(id); if (k >= 0) sel.splice(k, 1); else sel.push(id); draw(); return; }
+      const r = e.target.closest('[data-pick],[data-cat]');
+      if (r) { const id = r.dataset.pick || `cat:${r.dataset.cat}`; const k = sel.indexOf(id); if (k >= 0) sel.splice(k, 1); else sel.push(id); draw(); return; }
       if (e.target.closest('[data-ax-ok]') && sel.length) close(true);
     });
   });
-  if (ok) for (const id of sel) addExerciseToRoutine(routineId, id);
+  if (ok) for (const id of sel) addExerciseToRoutine(routineId, id.startsWith('cat:') ? adopt(cat, id.slice(4))?.id : id);
 }
 
 export function addExerciseToRoutine(routineId, exId, at = null) {
@@ -952,37 +956,43 @@ async function swapExercise(routineId, ix) {
   const same = list.filter((x) => main && musclesOf(x)[0] === main).sort((a, b) => overlap(b) - overlap(a) || a.name.localeCompare(b.name));
   const sameIds = new Set(same.map((x) => x.id));
   const region = list.filter((x) => !sameIds.has(x.id) && regionOf(x) === reg);
+  const cat = await catalogList();
+  const catSame = catalogFor(cat, { like: ex, cardio: ex.type === 'cardio', limit: 12 });
   const open = new Set();
   const row = (x) => `<button type="button" class="ax-row" data-pick="${esc(x.id)}" style="--c:${regionColor(regionOf(x))}"><span class="dot"></span><span class="tx"><b>${esc(x.name)}</b><small>${esc(whereText(x) || typeLabel(x))}</small></span><span class="mn">${esc(lastShort(x) || t('neverDone'))}</span></button>`;
   const body = (q) => {
-    const norm = (s) => String(s || '').toLowerCase();
     if (q) {
-      const hit = list.filter((x) => norm(x.name).includes(q) || norm(whereText(x)).includes(q));
-      return hit.length ? `<div class="ax-list">${hit.map(row).join('')}</div>` : `<p class="muted">${esc(t('noneFound'))}</p>`;
+      const hit = list.filter((x) => matches(x, q, whereText(x)));
+      const c = catalogFor(cat, { q, cardio: ex.type === 'cardio', limit: 40 });
+      if (!hit.length && !c.length) return `<p class="muted ax-none">${esc(t('noneFound'))}</p>`;
+      return `${hit.length ? `<div class="ax-gh static">${esc(t('yourExercises'))} <small>${hit.length}</small></div><div class="ax-list">${hit.map(row).join('')}</div>` : ''}
+        ${c.length ? `<div class="ax-gh static">${esc(t('fromCatalogueH'))} <small>${c.length}</small></div><div class="ax-list">${c.map((x) => catRow(x)).join('')}</div>` : ''}`;
     }
     const groups = [...REGION_KEYS, 'unsorted'].filter((k) => k !== reg).map((k) => [k, list.filter((x) => regionOf(x) === k)]).filter(([, xs]) => xs.length);
     return `${same.length ? `<div class="ax-gh static">${esc(main ? t('sameMusclesX', muscleName(main, getLang())) : t('sameMuscles2'))} <small>${same.length}</small></div><div class="ax-list">${same.map(row).join('')}</div>` : ''}
+      ${catSame.length ? `<div class="ax-gh static">${esc(t('sameMusclesCat'))} <small>${catSame.length}</small></div><div class="ax-list">${catSame.map((x) => catRow(x)).join('')}</div>` : ''}
       ${region.length ? `<div class="ax-gh static">${esc(regionName(reg, getLang()))} <small>${region.length}</small></div><div class="ax-list">${region.map(row).join('')}</div>` : ''}
+      <p class="muted small ax-hint">${esc(t('searchAllHint', cat.length))}</p>
       <div class="kit-sh">${esc(t('theOthers'))}</div>
       ${groups.map(([k, xs]) => `<button type="button" class="ax-gh${open.has(k) ? '' : ' closed'}" data-ax-g="${k}" aria-expanded="${open.has(k)}" style="--c:${regionColor(k)}"><i></i>${esc(regionName(k, getLang()))}<small>${xs.length}</small>${icon('chevronDown', 16, 'class="chev"')}</button>${open.has(k) ? `<div class="ax-list">${xs.map(row).join('')}</div>` : ''}`).join('')}`;
   };
   const html = `<h2>${esc(t('swapExercise'))}</h2><p class="muted ts-sub">${esc(t('swapExSub', ex.name))}</p>
-    <label class="search">${icon('search', 18)}<span class="sr">${esc(t('searchExercises'))}</span><input id="sx-q" type="search" placeholder="${esc(t('searchExercisePh'))}" autocomplete="off"></label>
-    <div class="ax-body" data-sx-body>${body('')}</div>
-    <div class="ax-links"><a href="#/exercises?cat=1" data-close>${esc(t('fromCatalog'))} ›</a></div>
+    <label class="search">${icon('search', 18)}<span class="sr">${esc(t('searchExercises'))}</span><input id="sx-q" type="search" placeholder="${esc(t('searchAllEx'))}" autocomplete="off"></label>
+    <div class="ax-body tall" data-sx-body>${body('')}</div>
     <div class="button-row"><button type="button" class="btn ghost" data-close>${esc(t('cancel'))}</button></div>`;
   const pick = await openSheet(html, (form, close) => {
     let q = '';
-    const draw = () => { form.querySelector('[data-sx-body]').innerHTML = body(q); };
-    form.querySelector('#sx-q').addEventListener('input', (e) => { q = e.target.value.trim().toLowerCase(); draw(); });
+    const draw = () => { const box = form.querySelector('[data-sx-body]'); box.innerHTML = body(q); };
+    form.querySelector('#sx-q').addEventListener('input', (e) => { q = e.target.value.trim(); draw(); });
     form.addEventListener('click', (e) => {
       const g = e.target.closest('[data-ax-g]');
       if (g) { open.has(g.dataset.axG) ? open.delete(g.dataset.axG) : open.add(g.dataset.axG); draw(); return; }
-      const b = e.target.closest('[data-pick]'); if (b) close(b.dataset.pick);
+      const b = e.target.closest('[data-pick]'); if (b) { close(b.dataset.pick); return; }
+      const c = e.target.closest('[data-cat]'); if (c) close(`cat:${c.dataset.cat}`);
     });
   });
   if (!pick) return;
-  const nex = get('exercises', pick);
+  const nex = pick.startsWith('cat:') ? adopt(cat, pick.slice(4)) : get('exercises', pick);
   const cur = get('routines', routineId);
   if (!nex || !cur) return;
   const before = cur.items;

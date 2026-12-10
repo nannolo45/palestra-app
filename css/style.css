@@ -1467,3 +1467,10 @@ html.native .w-screen.fit { height: calc(100dvh - var(--sb)); }
 html.native .kit-gh { top: calc(var(--sticky-top, 0px) + var(--sb)); }
 .note-box.warn { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
 .idle-fix { display: grid; gap: 10px; }
+/* v40: exercise pickers keep their height while searching (no jump under the keyboard) */
+.ax-body.tall { min-height: min(56vh, 520px); }
+.ax-row .cat-new { font-size: 12px; font-weight: 700; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; flex: none; }
+.ax-none { padding: 18px 2px; }
+.ax-hint { margin: 12px 2px 4px; }
+.ax-row .tx { min-width: 0; flex: 1; }
+.ax-row .tx b { white-space: normal; overflow-wrap: anywhere; }
