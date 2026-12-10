@@ -1421,8 +1421,9 @@ function check(cond, msg) { if (cond) console.log(`  ok  ${msg}`); else { failur
   await page.click('#modal [data-close]'); await page.waitForTimeout(150);
   check((await page.evaluate(async () => (await import('/js/views/workout.js')).activeWorkout().log.length)) === 1 && Boolean(await page.$('.fail-card')), 'Annulla logs nothing and stays on the set');
   await page.click('[data-action=done]'); await page.waitForSelector('#modal[open] .rc-grid');
-  await page.click('#modal [data-rc="1"]'); await page.click('#modal [data-rc="1"]'); await page.click('#modal [data-rc-save]'); await page.waitForSelector('.ring');
-  { const e = await page.evaluate(async () => (await import('/js/views/workout.js')).activeWorkout().log.at(-1)); check(e.reps === 18, `− / + start from the number to beat (${e.reps})`); }
+  check(Boolean(await page.$('#modal .rc-chip.prev[data-rc-pick="21"]')), 'v40: the set before today is dashed');
+  await page.click('#modal [data-rc="-1"]'); await page.click('#modal [data-rc="-1"]'); await page.click('#modal [data-rc-save]'); await page.waitForSelector('.ring');
+  { const e = await page.evaluate(async () => (await import('/js/views/workout.js')).activeWorkout().log.at(-1)); check(e.reps === 19, `v40: − / + start from the set before today (${e.reps})`); }
   await page.click('[data-action=end-rest]'); await page.waitForSelector('[data-action=done]');
   await page.click('[data-action=done]'); await page.waitForSelector('#modal[open] .rc-grid'); await page.click('#modal [data-rc-pick="15"]'); await page.click('#modal [data-rc-save]'); await page.waitForSelector('.ring');
   await page.click('[data-action=end-rest]'); await page.waitForSelector('[data-action=done]');
@@ -1437,6 +1438,54 @@ function check(cond, msg) { if (cond) console.log(`  ok  ${msg}`); else { failur
   await page.click('#modal [data-close]'); await page.waitForTimeout(100);
   await page.evaluate(async () => { const st = await import('/js/store.js'); await st.kvDel('active'); });
   await page.evaluate(async () => { const m = await import('/js/views/workout.js'); await m.initWorkout(); });
+
+  // ---- v40: the numbers follow − / +; time away from the app becomes a pause; Correggi i tempi ----
+  console.log('v40');
+  await go('#/start/v38r'); await page.waitForSelector('[data-action=go]'); await page.click('[data-action=go]');
+  await page.waitForSelector('[data-action=done]');
+  await page.click('[data-action=done]'); await page.waitForSelector('#modal[open] .rc-grid');
+  for (let i = 0; i < 8; i++) await page.click('#modal [data-rc="-1"]');
+  {
+    const val = (await page.textContent('#modal [data-rc-val]')).trim();
+    const chips = await page.$$eval('#modal [data-rc-pick]', (bs) => bs.map((b) => Number(b.dataset.rcPick)));
+    check(val === '11' && chips.includes(11) && Boolean(await page.$('#modal .rc-chip.on[data-rc-pick="11"]')), `v40: the row of numbers follows − to ${val} (${chips.join(',')})`);
+  }
+  await shot('v40-how-many');
+  await page.click('#modal [data-close]'); await page.waitForTimeout(100);
+  // two days away during a set: paused from 15 minutes in, the time since doesn't count
+  await page.evaluate(async () => { const m = await import('/js/views/workout.js'); const w = m.activeWorkout(); w.start -= 53 * 3600e3; w.phaseStart -= 53 * 3600e3; m.checkIdle(); });
+  await page.waitForSelector('[data-action=end-away]');
+  check((await page.textContent('.w-main .eyebrow')).includes('Eri via'), 'v40: back after two days the workout is paused, "Eri via?"');
+  await shot('v40-away');
+  await fitsAt('v40: paused after time away');
+  await page.click('[data-action=resume]'); await page.waitForSelector('[data-action=done]');
+  { const sec = await page.evaluate(async () => { const W = await import('/js/workout.js'); const m = await import('/js/views/workout.js'); return W.elapsedSec(m.activeWorkout()); }); check(sec <= 15 * 60 + 5, `v40: the clock counts only up to the cap (${sec} s)`); }
+  await page.evaluate(async () => { const st = await import('/js/store.js'); await st.kvDel('active'); });
+  await page.evaluate(async () => { const m = await import('/js/views/workout.js'); await m.initWorkout(); });
+  // a saved session with a 52 h rest: fixed from its page
+  await page.evaluate(async () => {
+    const st = await import('/js/store.js');
+    const now = Date.now();
+    st.upsert('sessions', { id: 'v40s', routineId: 'v38r', start: now - 53 * 3600e3, end: now, minutes: 53 * 60, outcome: 'partial', breakdown: { work: 300, rest: 52 * 3600 + 600, walk: 200, pause: 0 },
+      sets: [{ exerciseId: 'v38c', n: 1, reps: 20, weight: 6, failure: true, dur: 60, restTaken: 60, restPlanned: 60 }, { exerciseId: 'v38c', n: 2, reps: 18, weight: 6, failure: true, dur: 60, restTaken: 52 * 3600, restPlanned: 60 }, { exerciseId: 'v38c', n: 3, reps: 15, weight: 6, failure: true, dur: 60 }] });
+  });
+  await go('#/session/v40s'); await page.waitForSelector('.note-box.warn [data-action=fix-times]');
+  await shot('v40-session');
+  const vp40 = page.viewportSize();
+  for (const [w, h] of [[320, 568], [390, 844]]) {
+    await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(100);
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    check(wide <= 0, `v40: the session page doesn't scroll sideways at ${w}px (${wide})`);
+  }
+  await page.setViewportSize(vp40);
+  await page.click('.note-box.warn [data-action=fix-times]'); await page.waitForSelector('#modal[open] [data-ft=trim]');
+  await shot('v40-fix-times');
+  await page.click('#modal [data-ft=trim]'); await page.waitForTimeout(200);
+  { const s = await page.evaluate(async () => (await import('/js/store.js')).get('sessions', 'v40s')); check(s.minutes === 71 && s.sets[1].restTaken === 660, `v40: Togli i tempi morti (${s.minutes} min, rest ${s.sets[1].restTaken} s)`); }
+  check(!(await page.$('.note-box.warn')), 'v40: the warning is gone');
+  await page.click('[data-action=fix-times]'); await page.waitForSelector('#modal[open] [data-stepper=ftmin]');
+  await page.fill('#modal [data-stepper=ftmin] input', '75'); await page.click('#modal [data-ft=save]'); await page.waitForTimeout(200);
+  check((await page.evaluate(async () => (await import('/js/store.js')).get('sessions', 'v40s').minutes)) === 75, 'v40: the minutes typed by hand');
 
   // the scheda editor: all to failure hides the reps and offers half the usual kg
   await page.evaluate(async () => { (await import('/js/store.js')).upsert('routines', { id: 'v38e', name: 'Ed', items: [{ exerciseId: 'v38p', sets: 3, reps: 10, weight: 40, rest: 60 }] }); });

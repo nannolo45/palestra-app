@@ -161,6 +161,18 @@ export function failureSuggestion(usual, step = 2.5) {
   return { weight, reps: Number(usual.reps) > 0 ? Number(usual.reps) * 2 : 20 };
 }
 
+/**
+ * The number "Quante ne hai fatte?" starts around (v40): the set to failure just done today (you get tired, so it is
+ * the closest guess), else last time's for this set, else twice the usual reps (going lighter), else the plan's.
+ */
+export function failureCenter({ prev = null, beat = null, usualReps = null, all = false, planReps = null } = {}) {
+  if (Number(prev) > 0) return Number(prev);
+  if (Number(beat) > 0) return Number(beat);
+  if (all && Number(usualReps) > 0) return Number(usualReps) * 2;
+  if (all) return 20;
+  return Number(planReps) > 0 ? Number(planReps) : 10;
+}
+
 /** The numbers shown on "Quante ne hai fatte?": ten in a row around the one to beat (or the plan's). */
 export function repChoices(center) {
   const c = Math.max(1, Math.round(Number(center) || 10));
@@ -290,7 +302,7 @@ export function estMinutes(routine, exercises = [], sessions = [], training = DE
  * Returns { ratio, rows: [{ start, minutes, est, weight }] }; ratio 1 with no sessions.
  */
 export function durationFromHistory(routineId, sessions = [], exercises = [], training = DEFAULT_TRAINING, max = 6) {
-  const done = sessions.filter((s) => !s.deleted && s.end && s.routineId === routineId && s.outcome !== 'partial' && !s.trial && Number(s.minutes) > 0)
+  const done = sessions.filter((s) => !s.deleted && s.end && s.routineId === routineId && s.outcome !== 'partial' && !s.trial && Number(s.minutes) > 0 && idleInSession(s) < 600)
     .sort((a, b) => b.start - a.start).slice(0, max);
   const rows = [];
   for (const s of done) {
@@ -562,4 +574,54 @@ export function moveItem(items, i, k) {
   const at = k > i ? k - 1 : k;
   xs.splice(at, 0, x);
   return { items: xs, at };
+}
+
+// ---- fixing a session's times (v40): time away from the app that ended up as a rest or a set ----
+
+/** The longest a stored set (dur) or its rest (restTaken) can plausibly be, in seconds: the same caps as idleCap. */
+function setCaps(x) {
+  const work = x.targets ? (Number(x.targets.duration) || 10) * 60 + 15 * 60 : 15 * 60;
+  return { work, rest: (Number(x.restPlanned) || 0) + 10 * 60 };
+}
+
+/** Seconds of a session that look like time away: sets and rests well past the caps. */
+export function idleInSession(s) {
+  return (s?.sets || []).reduce((a, x) => {
+    const c = setCaps(x);
+    return a + Math.max(0, (Number(x.dur) || 0) - c.work) + Math.max(0, (Number(x.restTaken) || 0) - c.rest);
+  }, 0);
+}
+
+/** The session with the time away taken out: sets and rests cut to the caps, the minutes and the breakdown to match. */
+export function trimSession(s) {
+  const sets = s.sets || [];
+  const b = { ...(s.breakdown || {}) };
+  let cut = 0;
+  const out = sets.map((x, i) => {
+    const c = setCaps(x);
+    const y = { ...x };
+    const dw = Math.max(0, (Number(x.dur) || 0) - c.work);
+    if (dw) { y.dur = c.work; cut += dw; if (b.work != null) b.work = Math.max(0, b.work - dw); }
+    const dr = Math.max(0, (Number(x.restTaken) || 0) - c.rest);
+    if (dr) {
+      y.restTaken = c.rest;
+      cut += dr;
+      const k = sets[i + 1] && sets[i + 1].exerciseId === x.exerciseId ? 'rest' : 'walk';
+      if (b[k] != null) b[k] = Math.max(0, b[k] - dr);
+    }
+    return y;
+  });
+  if (!cut) return s;
+  return { ...s, sets: out, breakdown: b, minutes: Math.max(1, Math.round(((Number(s.minutes) || 0) * 60 - cut) / 60)) };
+}
+
+/** The session's minutes set by hand: the breakdown (work, rests, walking) scales to match, the pauses stay. */
+export function setSessionMinutes(s, minutes) {
+  const m = Math.max(1, Math.round(Number(minutes) || 0));
+  const b = { ...(s.breakdown || {}) };
+  const keys = ['work', 'rest', 'walk'].filter((k) => b[k] != null);
+  const total = keys.reduce((a, k) => a + b[k], 0);
+  const target = Math.max(0, m * 60 - (Number(b.pause) || 0));
+  if (total > 0) keys.forEach((k) => { b[k] = Math.round((b[k] / total) * target); });
+  return { ...s, minutes: m, breakdown: b };
 }

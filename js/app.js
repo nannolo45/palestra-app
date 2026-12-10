@@ -15,7 +15,7 @@ import { historyView, sessionView } from './views/history.js';
 import { settingsView } from './views/settings.js';
 import { plansView, planView } from './views/plans.js';
 import { importView, importIncoming } from './views/import.js';
-import { initWorkout, startView, workoutView, hasActive, activeWorkout, leaveWorkoutScreens, tryView, miniBar, miniTick } from './views/workout.js';
+import { initWorkout, startView, workoutView, hasActive, activeWorkout, leaveWorkoutScreens, tryView, miniBar, miniTick, checkIdle } from './views/workout.js';
 import { refreshEstimates } from './data.js';
 import { refreshActiveWeek } from './plans.js';
 import { applyTheme, setWorkoutMode } from './theme.js';
@@ -93,6 +93,9 @@ setInterval(() => { if (pending) renderIfSafe(); }, 800);
 
 // Clocks in workout mode tick without redrawing the page.
 setInterval(() => { if (current?.tick) current.tick($('#view')); else miniTick(); }, 250);
+// Away from the app (v40): a set or rest far too long turns into a pause, checked every few seconds and on return.
+setInterval(() => checkIdle(), 5000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkIdle(); });
 
 let syncTimer = null;
 function scheduleSync(ms = 4000) {

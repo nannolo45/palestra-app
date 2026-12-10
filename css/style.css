@@ -1441,6 +1441,8 @@ a.ax-row { text-decoration: none; }
 .rc-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
 .rc-chip { min-height: 48px; border-radius: 12px; border: 2px solid transparent; background: var(--chip); color: var(--ink); font-family: var(--cond); font-size: 22px; font-weight: 700; cursor: pointer; }
 .rc-chip.was { border-color: var(--muted); }
+.rc-chip.prev { border-color: var(--muted); border-style: dashed; }
+.rc-chip.was.prev { border-style: solid; }
 .rc-chip.on { background: var(--yellow); border-color: var(--yellow); color: var(--on-yellow); }
 .fail-reps { justify-content: space-between; min-height: 52px; }
 .fail-reps b { font-weight: 600; color: var(--muted); }
@@ -1463,3 +1465,5 @@ html.native.dark body::before, html.native body.mode-workout::before { backgroun
 html.native .w-screen { min-height: calc(100dvh - var(--sb)); }
 html.native .w-screen.fit { height: calc(100dvh - var(--sb)); }
 html.native .kit-gh { top: calc(var(--sticky-top, 0px) + var(--sb)); }
+.note-box.warn { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.idle-fix { display: grid; gap: 10px; }

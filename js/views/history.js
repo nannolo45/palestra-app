@@ -1,15 +1,16 @@
 // Storico: progress per exercise, and every session.
-import { state, get, remove, restore, live, pref, setPref, saveSettings } from '../store.js';
+import { state, get, upsert, remove, restore, live, pref, setPref, saveSettings } from '../store.js';
 import { t, getLang } from '../i18n.js';
 import { esc, fmtNum, shortDate, dayMonth, weekdayShort, timeOfDay, minText, clock, monthName } from '../ui/format.js';
 import { icon } from '../ui/icons.js';
 import { backLink, empty, gearLink } from '../ui/parts.js';
-import { askConfirm, toast } from '../ui/dialogs.js';
+import { askConfirm, toast, openSheet } from '../ui/dialogs.js';
 import { sessions, exercises, machineOf, routines, training } from '../data.js';
 import { weekly, pausesOf, changeOf, DAY, weekStartOf } from '../stats.js';
 import { REGION_KEYS, regionName, regionColor } from '../body.js';
 import { colorOf } from '../ui/listkit.js';
-import { progressOf, totalWeight, measuresFor } from '../model.js';
+import { progressOf, totalWeight, measuresFor, idleInSession, trimSession, setSessionMinutes } from '../model.js';
+import { stepper, bindSteppers, stepVal } from '../ui/parts.js';
 
 let picked = null;
 
@@ -233,19 +234,23 @@ export function sessionView(id) {
     g.sets.push(set);
   }
   const b = s.breakdown || {};
+  const idle = idleInSession(s);
   const html = `<header class="bar">${backLink('#/history', t('tab_history'))}</header>
     <h1 class="title">${esc(r?.name || t('workout'))}</h1>
     <p class="sub">${esc(`${shortDate(s.start)} · ${timeOfDay(s.start)}–${timeOfDay(s.end)} · ${minText(s.minutes)}`)}${s.everydayBlockId ? ` · ${esc(t('fromEveryday'))}` : ''}</p>
+    ${idle >= 60 ? `<div class="note-box warn"><span>${esc(t('idleFound', minText(idle / 60)))}</span><button type="button" class="btn small primary" data-action="fix-times">${esc(t('fixTimes'))}</button></div>` : ''}
     ${b.work != null ? breakdownBar(b, false) : ''}
     ${groups.map((g) => {
     const ex = state.exercises.find((e) => e.id === g.exerciseId);
     return `<section class="card"><h2 class="card-title">${esc(ex?.name || '—')}</h2>
       <ol class="sets-done">${g.sets.map((x) => `<li><span>${esc(setText(ex, x))}</span>${x.restTaken ? `<small>${esc(t('restedFor', clock(x.restTaken)))}</small>` : ''}</li>`).join('')}</ol></section>`;
   }).join('')}
+    <button type="button" class="btn wide" data-action="fix-times">${esc(t('fixTimes'))}</button>
     <button type="button" class="btn danger-text wide" data-action="delete">${esc(t('deleteSession'))}</button>`;
   return {
     html,
     bind(view) {
+      view.querySelectorAll('[data-action=fix-times]').forEach((btn) => btn.addEventListener('click', () => fixTimes(id)));
       view.querySelector('[data-action=delete]').addEventListener('click', async () => {
         if (!(await askConfirm({ text: t('deleteSessionQ'), ok: t('delete'), danger: true }))) return;
         const before = remove('sessions', id);
@@ -254,6 +259,33 @@ export function sessionView(id) {
       });
     },
   };
+}
+
+/**
+ * Correggi i tempi (v40): take out the time away from the app (a rest of 52 h because the app stayed closed), or set
+ * the minutes by hand. Undo in the toast.
+ */
+async function fixTimes(id) {
+  const s = get('sessions', id);
+  if (!s) return;
+  const idle = idleInSession(s);
+  const trimmed = idle >= 60 ? trimSession(s) : null;
+  const html = `<h2>${esc(t('fixTimes'))}</h2><p class="muted">${esc(`${shortDate(s.start)} · ${minText(s.minutes)}`)}</p>
+    ${trimmed ? `<p>${esc(t('idleFoundLong', minText(idle / 60)))}</p><button type="button" class="btn primary wide" data-ft="trim">${esc(t('trimIdle', minText(trimmed.minutes)))}</button><p class="muted small">${esc(t('orByHand'))}</p>` : ''}
+    ${stepper({ name: 'ftmin', value: trimmed ? trimmed.minutes : Math.round(s.minutes || 0), step: 5, min: 1, unit: 'min', label: t('durationMin') })}
+    <div class="button-row"><button type="button" class="btn ${trimmed ? '' : 'primary'}" data-ft="save">${esc(t('save'))}</button><button type="button" class="btn ghost" data-close>${esc(t('cancel'))}</button></div>`;
+  const got = await openSheet(html, (form, close) => {
+    bindSteppers(form);
+    form.querySelector('[data-ft=trim]')?.addEventListener('click', () => close(trimmed));
+    form.querySelector('[data-ft=save]').addEventListener('click', () => {
+      const m = stepVal(form, 'ftmin');
+      if (!(m > 0)) return;
+      close(setSessionMinutes(trimmed || s, m));
+    });
+  });
+  if (!got) return;
+  upsert('sessions', got);
+  toast(t('timesFixed', minText(got.minutes)), { undo: () => upsert('sessions', s) });
 }
 
 export function setText(ex, x) {

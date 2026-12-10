@@ -8,7 +8,7 @@ import { icon } from '../ui/icons.js';
 import { stepper, bindSteppers, stepVal } from '../ui/parts.js';
 import { askConfirm, toast, openSheet } from '../ui/dialogs.js';
 import { machineOf, placeOf, whereText, measureLabel, training, increaseSettings, refreshEstimates, routineMinutes, bodyPrefs, weightTexts, weightAsChoices, withWhat } from '../data.js';
-import { increaseProposals, applyIncrease, measuresFor, totalWeight, lastResult, weightMode, BAR_KG, setsOf, setPlan, setsText, suggestWeight, defaultTargets, itemFromRows, nextOptions, nextItem, applyNext, usualSet, failureSuggestion, repChoices } from '../model.js';
+import { increaseProposals, applyIncrease, measuresFor, totalWeight, lastResult, weightMode, BAR_KG, setsOf, setPlan, setsText, suggestWeight, defaultTargets, itemFromRows, nextOptions, nextItem, applyNext, usualSet, failureSuggestion, repChoices, failureCenter, idleInSession, trimSession } from '../model.js';
 import * as W from '../workout.js';
 import { breakdownBar, setText } from './history.js';
 import { syncNow } from '../sync.js';
@@ -35,7 +35,20 @@ document.addEventListener('keydown', (e) => {
 
 export async function initWorkout() {
   active = await W.loadActive();
+  checkIdle();
   return active;
+}
+
+/**
+ * Away from the app (v40): when the set or the rest has run far past what makes sense (the phone off, the app
+ * closed, a day later), the workout is paused from that moment, so the time away is not workout time or rest.
+ */
+export function checkIdle(now = Date.now()) {
+  if (!hasActive()) return false;
+  const w = W.capIdle(active, now);
+  if (w === active) return false;
+  commit(w);
+  return true;
 }
 export const hasActive = () => Boolean(active && active.phase !== 'done' && !active.trial);
 export const activeWorkout = () => active;
@@ -311,6 +324,7 @@ export function workoutView() {
         e.currentTarget.closest('.sug-chip')?.remove();
       });
       view.querySelector('[data-action=resume]')?.addEventListener('click', () => commit(W.resume(active)));
+      view.querySelector('[data-action=end-away]')?.addEventListener('click', () => endEarly());
       view.querySelector('[data-action=done]')?.addEventListener('click', () => {
         const values = {};
         if (step.kind === 'cardio') {
@@ -405,31 +419,42 @@ function failureChip(step, ex, it) {
   return { weight: s.weight, usual: usual.weight };
 }
 
-/** "Quante ne hai fatte?": the reps (and kg) of a set to failure. Resolves {reps, weight} or null. */
+/**
+ * "Quante ne hai fatte?": the reps (and kg) of a set to failure. Resolves {reps, weight} or null.
+ * The numbers sit around the likeliest answer: the set just before today (tiredness), else last time's, else a guess.
+ * Last time's is outlined, the set before today's dashed; − / + move the number and the row follows it (v40).
+ */
 async function askFailureReps(step, ex, weight) {
   const it = state.routines.find((x) => x.id === active.routineId)?.items?.[step.itemIndex] || {};
-  const usual = it.failure === 'all' && !step.plan.beat ? usualSet(ex.id, live('sessions')) : null;
-  const center = step.plan.beat || (usual?.reps ? usual.reps * 2 : null) || (it.failure === 'all' ? 20 : step.plan.reps) || 10;
-  const choices = repChoices(center);
+  const prev = [...active.log].reverse().find((x) => x.item === step.itemIndex && x.failure && Number(x.reps) > 0)?.reps ?? null;
+  const beat = step.plan.beat || null;
+  const usual = it.failure === 'all' && !beat && prev == null ? usualSet(ex.id, live('sessions')) : null;
+  const center = failureCenter({ prev, beat, usualReps: usual?.reps, all: it.failure === 'all', planReps: step.plan.reps });
+  const chips = (from) => repChoices(from).map((n) => `<button type="button" class="rc-chip${n === beat ? ' was' : ''}${n === prev ? ' prev' : ''}" data-rc-pick="${n}" aria-pressed="false">${n}</button>`).join('');
+  const notes = [beat ? t('lastWasRing', beat) : '', prev != null ? t('prevSetDash', prev) : ''].filter(Boolean);
   const html = `<h2>${esc(t('howMany'))}</h2><p class="muted">${esc(`${ex.name} · ${t('setNofM', step.n, step.of)}`)}</p>
     <div class="rc-big"><button type="button" class="step-btn" data-rc="-1" aria-label="${esc(t('less', t('reps')))}">−</button><output class="rc-val" data-rc-val aria-live="polite">–</output><button type="button" class="step-btn" data-rc="1" aria-label="${esc(t('more', t('reps')))}">+</button></div>
-    <div class="rc-grid">${choices.map((n) => `<button type="button" class="rc-chip${n === step.plan.beat ? ' was' : ''}" data-rc-pick="${n}" aria-pressed="false">${n}</button>`).join('')}</div>
-    ${step.plan.beat ? `<p class="muted small">${esc(t('lastWasRing', step.plan.beat))}</p>` : ''}
+    <div class="rc-grid" data-rc-grid>${chips(center)}</div>
+    ${notes.length ? `<p class="muted small">${notes.map(esc).join(' · ')}</p>` : ''}
     ${weight != null ? stepper({ name: 'rcw', value: weight, step: kgStepOf(ex), min: 0, unit: 'kg', label: weightTexts(ex).label }) : ''}
     <div class="button-row"><button type="button" class="btn primary" data-rc-save disabled>${esc(t('pickReps'))}</button><button type="button" class="btn ghost" data-close>${esc(t('cancel'))}</button></div>`;
   return openSheet(html, (form, close) => {
     let reps = null;
+    const grid = form.querySelector('[data-rc-grid]');
     const kg = () => (weight != null ? stepVal(form, 'rcw') ?? weight : null);
     const show = () => {
+      // the row of numbers follows − / +: when the number leaves it, the row is drawn again around it
+      const shown = [...grid.querySelectorAll('[data-rc-pick]')].map((b) => Number(b.dataset.rcPick));
+      if (reps != null && !shown.includes(reps)) grid.innerHTML = chips(reps);
       form.querySelector('[data-rc-val]').textContent = reps == null ? '–' : String(reps);
-      form.querySelectorAll('[data-rc-pick]').forEach((b) => { const on = Number(b.dataset.rcPick) === reps; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+      grid.querySelectorAll('[data-rc-pick]').forEach((b) => { const on = Number(b.dataset.rcPick) === reps; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
       const save = form.querySelector('[data-rc-save]');
       save.disabled = reps == null;
       save.textContent = reps == null ? t('pickReps') : t('saveReps', `${reps}${kg() != null ? ` × ${fmtNum(kg())} kg` : ''}`);
     };
     bindSteppers(form, () => show());
-    form.querySelectorAll('[data-rc-pick]').forEach((b) => b.addEventListener('click', () => { reps = Number(b.dataset.rcPick); show(); }));
-    form.querySelectorAll('[data-rc]').forEach((b) => b.addEventListener('click', () => { reps = Math.max(0, (reps ?? center) + (reps == null ? 0 : Number(b.dataset.rc))); show(); }));
+    grid.addEventListener('click', (e) => { const b = e.target.closest('[data-rc-pick]'); if (!b) return; reps = Number(b.dataset.rcPick); show(); });
+    form.querySelectorAll('[data-rc]').forEach((b) => b.addEventListener('click', () => { reps = Math.max(1, (reps ?? center) + Number(b.dataset.rc)); show(); }));
     form.querySelector('[data-rc-save]').addEventListener('click', () => { if (reps != null) close({ reps, ...(weight != null ? { weight: kg() } : {}) }); });
   });
 }
@@ -794,9 +819,11 @@ function restBody() {
 const redo = () => active.phase === 'rest' && W.current(active)?.kind === 'set' && W.isLogged(active, W.current(active));
 
 function pausedBody() {
-  return `<main class="w-main center"><span class="eyebrow">${esc(t('paused'))}</span><p class="w-bigclock" data-live="paused">${clock((Date.now() - active.pausedAt) / 1000)}</p>
-    <p class="w-text">${esc(t('pausedText'))}</p></main>
-    <div class="w-foot"><button type="button" class="btn yellow huge" data-action="resume">${icon('play', 22)}${esc(t('resume'))}</button></div>`;
+  const away = Boolean(active.autoPause);
+  return `<main class="w-main center"><span class="eyebrow">${esc(t(away ? 'awayTitle' : 'paused'))}</span><p class="w-bigclock" data-live="paused">${clock((Date.now() - active.pausedAt) / 1000)}</p>
+    <p class="w-text">${esc(t(away ? 'awayText' : 'pausedText'))}</p></main>
+    <div class="w-foot"><button type="button" class="btn yellow huge" data-action="resume">${icon('play', 22)}${esc(t('resume'))}</button>
+    ${away ? `<button type="button" class="btn ghost-dark" data-action="end-away">${esc(t('awayEnd'))}</button>` : ''}</div>`;
 }
 
 /** Update the clocks without redrawing the page (so a field being typed in isn't disturbed). */
@@ -1185,6 +1212,7 @@ function summaryView() {
   const est = r ? routineMinutes(r) : null;
   const restsTaken = s.sets.reduce((a, x) => a + (x.restTaken || 0), 0);
   const restsPlanned = s.sets.reduce((a, x) => a + (x.restPlanned || 0), 0);
+  const idle = idleInSession(s);
   const groups = [];
   for (const set of s.sets) {
     let g = groups[groups.length - 1];
@@ -1218,6 +1246,7 @@ function summaryView() {
       ${total ? `<div class="w-card stat"><span class="eyebrow">${esc(t('totalWeight'))}</span><b>${esc(fmtNum(total))} kg</b><small>${esc(t('repsTimesKg'))}</small></div>` : ''}
       <div class="w-card stat"><span class="eyebrow">${esc(t('rests'))}</span><b>${esc(clock(restsTaken))}</b><small>${esc(t('restsBreakdown', clock(restsPlanned)))}</small></div>
     </div>
+    ${idle >= 60 ? `<section class="w-card idle-fix"><p class="w-text">${esc(t('idleFound', minText(idle / 60)))}</p><button type="button" class="btn yellow wide" data-action="trim-idle">${esc(t('trimIdle', minText(trimSession(s).minutes)))}</button></section>` : ''}
     ${diffSection(r)}
     ${nextSection}
     ${breakdownBar(s.breakdown || {}, true)}
@@ -1249,6 +1278,7 @@ function summaryView() {
         for (const x of summaryDiff.rows) summaryDiff.pick[x.ix] = k;
         window.dispatchEvent(new CustomEvent('palestra:render'));
       }));
+      view.querySelector('[data-action=trim-idle]')?.addEventListener('click', () => { upsert('sessions', trimSession(s)); window.dispatchEvent(new CustomEvent('palestra:render')); });
       view.querySelector('[data-action=save-diff]')?.addEventListener('click', () => {
         const n = applyDiff();
         applySummaryNext();

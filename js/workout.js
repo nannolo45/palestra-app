@@ -414,7 +414,34 @@ export function pause(w, now = Date.now()) {
 
 export function resume(w, now = Date.now()) {
   if (w.pausedAt == null) return w;
-  return { ...w, pauses: [...w.pauses, { from: w.pausedAt, to: now }], pausedAt: null };
+  const { autoPause, ...rest } = w;
+  return { ...rest, pauses: [...w.pauses, { from: w.pausedAt, to: now, ...(autoPause ? { auto: true } : {}) }], pausedAt: null };
+}
+
+// ---- away from the app (v40): a phase that runs far too long becomes a pause, so the time away doesn't count ----
+
+/** How long the current phase may run before it is taken as time away: seconds, or null. */
+export function idleCap(w) {
+  if (!w || w.phase === 'done') return null;
+  if (w.phase === 'rest') return w.restKind === 'end' ? 15 * 60 : Math.max(Number(w.restPlanned) || 0, 0) + 10 * 60;
+  const s = current(w);
+  if (!s) return null;
+  if (s.kind === 'cardio') return (Number(s.plan.targets?.duration) || 10) * 60 + 15 * 60;
+  return 15 * 60;
+}
+
+/**
+ * Past the cap, the workout is paused from the moment the cap was reached (autoPause marks it): the elapsed time,
+ * the rest and the set stop there, and the screen asks to resume or end.
+ */
+export function capIdle(w, now = Date.now()) {
+  if (!w || w.trial || w.phase === 'done' || isPaused(w)) return w;
+  const cap = idleCap(w);
+  if (cap == null) return w;
+  const over = phaseSec(w, now) - cap;
+  if (over <= 0) return w;
+  const lastEnd = Math.max(0, ...w.pauses.map((p) => p.to || 0));
+  return { ...w, pausedAt: Math.max(now - over * 1000, w.phaseStart, lastEnd), autoPause: true };
 }
 
 export function restLeft(w, now = Date.now()) {
@@ -424,7 +451,8 @@ export function restLeft(w, now = Date.now()) {
 /** The session record to save (when finished, or ended early). */
 export function toSession(w, now = Date.now()) {
   const ww = resume(w, now);
-  const pauseSec = Math.round(ww.pauses.reduce((a, p) => a + (p.to - p.from), 0) / 1000);
+  // time away (auto pauses, v40) is left out of the pauses too: it wasn't spent at the gym
+  const pauseSec = Math.round(ww.pauses.filter((p) => !p.auto).reduce((a, p) => a + (p.to - p.from), 0) / 1000);
   const done = ww.steps.length > 0 && ww.log.length >= ww.steps.length;
   return {
     id: ww.id,
