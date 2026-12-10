@@ -27,7 +27,7 @@ test('v38: half the usual weight, twice the reps', () => {
 });
 
 test('v38: a scheda line shows "max" for every set to failure', () => {
-  assert.equal(M.setsText({ sets: 3, reps: 10, weight: 6, failure: 'all' }), '3 × max · 6 kg');
+  assert.equal(M.setsText({ sets: 3, reps: 10, weight: 6, failure: 'all' }), '3 × ≈ 10 · 6 kg');
   assert.equal(M.setsText({ sets: 3, reps: 10, weight: 6, failure: 'last' }), '3 × 10 · 6 kg');
   assert.equal(M.setsImportText({ sets: 3, reps: 10, weight: 6, failure: 'all' }), '3x10 6 kg cedimento'); // the text still imports
 });

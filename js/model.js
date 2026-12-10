@@ -103,8 +103,8 @@ export function setsText(it, withKg = true) {
   const rows = Array.from({ length: n }, (_, i) => setPlan(it, i + 1));
   const sameAmount = rows.every((r) => r.reps === rows[0].reps && r.seconds === rows[0].seconds);
   const sameKg = rows.every((r) => r.weight === rows[0].weight);
-  // v38: every set to failure has no rep target: "3 × max"
-  const amount = (r) => (r.seconds != null ? `${r.seconds} s` : it.failure === 'all' ? 'max' : `${r.reps ?? '–'}${r.repsMax ? `–${r.repsMax}` : ''}`);
+  // v43: to failure the reps are back, as an estimate ("≈ 20"); v38 showed "max"
+  const amount = (r) => (r.seconds != null ? `${r.seconds} s` : it.failure === 'all' ? `≈ ${r.reps ?? '–'}` : `${r.reps ?? '–'}${r.repsMax ? `–${r.repsMax}` : ''}`);
   const kg = withKg && rows.some((r) => r.weight) ? (sameKg ? `${kgTxt(rows[0].weight)} kg` : `${rows.map((r) => kgTxt(r.weight)).join('/')} kg`) : '';
   if (sameAmount || (it.failure === 'all' && rows[0].seconds == null)) return `${n} × ${amount(rows[0])}${kg ? ` · ${kg}` : ''}`;
   return `${rows.map((r) => (r.seconds != null ? r.seconds : r.reps)).join('/')}${rows[0].seconds != null ? ' s' : ''}${kg ? ` × ${kg}` : ''}`;

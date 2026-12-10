@@ -1484,3 +1484,7 @@ html.native .kit-gh { top: calc(var(--sticky-top, 0px) + var(--sb)); }
 .stepcard .stepper-label { display: flex; align-items: flex-end; justify-content: center; }
 .rc-val:focus { outline: none; border-bottom-color: var(--yellow); }
 .rc-note { text-align: center; margin: 6px 0 4px; }
+
+/* v43: to failure the reps are an estimate: muted, dotted underline, a quiet note; changing them makes them real */
+.stepcard.est .stepper-value { color: var(--d-soft); text-decoration: underline dotted 2px; text-decoration-color: var(--d-muted); text-underline-offset: 8px; }
+.est-note { font-weight: 500; font-style: italic; }

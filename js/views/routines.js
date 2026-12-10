@@ -713,7 +713,7 @@ async function editItem(routineId, index, draft = null) {
       ${ex.type === 'bodyweight' && shape === 'same' ? segmented({ name: 'mode', value: timed ? 'time' : 'reps', options: [['reps', t('reps')], ['time', t('seconds')]], label: t('measureBy') }) : ''}
       ${shape === 'same' ? `${stepper({ name: 'sets', value: d.sets, step: 1, min: 1, label: t('sets') })}
         ${timed ? stepper({ name: 'seconds', value: d.seconds, step: 5, min: 5, unit: 's', label: t('seconds') })
-    : allFail ? `<div class="stepper fail-reps"><span class="stepper-label">${esc(t('reps'))}</span><b>${esc(t('repsToFailure'))}</b></div>`
+    : allFail ? stepper({ name: 'reps', value: d.reps, step: 1, min: 1, label: t('repsAboutLong') })
     : `${stepper({ name: 'reps', value: d.reps, step: 1, min: 1, label: d.range ? t('repsFrom') : t('reps') })}
           ${toggle({ name: 'range', checked: d.range, label: t('repRange'), hint: t('repRangeHint') })}
           <div data-range ${d.range ? '' : 'hidden'}>${stepper({ name: 'repsMax', value: d.repsMax, step: 1, min: 1, label: t('repsTo') })}</div>`}

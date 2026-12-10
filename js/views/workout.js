@@ -304,7 +304,9 @@ export function workoutView() {
     bind(view) {
       bindSteppers(view, (name, v) => {
         if (name === 'weight') { const h = view.querySelector('[data-wt-hint]'); if (h) h.textContent = weightTexts(ex, v).hint; }
-        if (name === 'reps' || name === 'seconds') showExtra(view, step, v);
+        if ((name === 'reps' || name === 'seconds') && !isFailureSet(step)) showExtra(view, step, v);
+        // v43: to failure the reps are an estimate (muted, "≈"); once changed they are what was done
+        if (name === 'reps' && isFailureSet(step)) { const c = view.querySelector('[data-est]'); c?.classList.remove('est'); const n = view.querySelector('[data-est-note]'); if (n) n.textContent = ''; }
       });
       bindPeek(view, exIndexes, pos);
       view.querySelectorAll('[data-action=pause]').forEach((b) => b.addEventListener('click', () => commit(paused ? W.resume(active) : W.pause(active))));
@@ -337,10 +339,6 @@ export function workoutView() {
           // the duration actually done, if they stopped early or went on
           const doneMin = Math.round(W.phaseSec(active) / 60);
           if (doneMin > 0) values.targets.duration = doneMin;
-        } else if (isFailureSet(step)) {
-          // v38: to failure there's no number on screen: it is asked now, and nothing is saved without one
-          askFailureReps(step, ex, step.plan.weight != null ? stepVal(view, 'weight') : null).then((got) => { if (got && active) commit(W.completeStep(active, got)); });
-          return;
         } else {
           if (step.plan.seconds != null) values.seconds = stepVal(view, 'seconds');
           else values.reps = stepVal(view, 'reps');
@@ -382,8 +380,7 @@ function setBody(step, ex) {
       <div class="w-grid2">
         ${step.plan.seconds != null
     ? `<div class="w-card stepcard">${stepper({ name: 'seconds', value: step.plan.seconds, step: 5, min: 0, label: t('seconds'), big: true })}<span class="w-extra" data-extra></span></div>`
-    : fail ? `<div class="w-card stepcard fail-card${step.plan.beat ? ' beat' : ''}"><div class="stepper"><span class="stepper-label">${esc(step.plan.beat ? t('toBeat') : t('reps'))}</span><div class="stepper-row"><input class="stepper-value fail-num" readonly tabindex="-1" aria-label="${esc(step.plan.beat ? t('toBeat') : t('reps'))}" value="${step.plan.beat || 'max'}"></div></div>
-        <small class="fail-sub"><b>${esc(t('failGo'))}</b> · ${esc(step.plan.beat ? t('failGoSub') : t('countAsYouGo'))}</small></div>`
+    : fail ? `<div class="w-card stepcard est" data-est>${stepper({ name: 'reps', value: failEstimate(step), step: 1, min: 0, label: t('repsAbout'), big: true })}<span class="w-extra est-note" data-est-note>${esc(t('estNote'))}</span></div>`
     : `<div class="w-card stepcard">${stepper({ name: 'reps', value: step.plan.reps, step: 1, min: 0, label: t('reps'), big: true })}<span class="w-extra" data-extra></span></div>`}
         ${step.plan.weight != null ? `<div class="w-card stepcard">${stepper({ name: 'weight', value: step.plan.weight, step: ex.equipment === 'dumbbell' ? 1 : 2.5, min: 0, label: weightTexts(ex).label, big: true, labelAction: active.trial ? '' : 'weight-as' })}</div>` : ''}
       </div>
@@ -398,7 +395,7 @@ function setBody(step, ex) {
       <p class="w-small">${esc([lastSet ? t('setDone', lastSet.n, setText(ex, lastSet)) : '', prevText].filter(Boolean).join(' · '))}</p>
     </main>
     <div class="w-foot">
-      <button type="button" class="btn yellow huge done-btn" data-action="done">${icon('check', 30)}${esc(t(fail ? 'doneFailure' : 'doneSet'))}</button>
+      <button type="button" class="btn yellow huge done-btn" data-action="done">${icon('check', 30)}${esc(t('doneSet'))}</button>
       <div class="w-minor">${W.canGoBack(active) ? `<button type="button" class="btn ghost-dark" data-action="back">${icon('back', 18)}${esc(t('prevStep'))}</button>` : ''}<button type="button" class="btn ghost-dark" data-action="postpone">${esc(t('postpone'))}</button></div>
     </div>`;
 }
@@ -423,39 +420,12 @@ function failureChip(step, ex, it) {
 }
 
 /**
- * "Quante ne hai fatte?" (v42): one number, already filled in with the likeliest (the set to failure just done
- * today, else last time's for this set, else a guess); − / + or type it. Resolves {reps, weight} or null.
+ * v43: the reps shown on a set to failure: an estimate, not a target. The set to failure just done today (you get
+ * tired), else last time's for this set, else the scheda's.
  */
-async function askFailureReps(step, ex, weight) {
-  const it = state.routines.find((x) => x.id === active.routineId)?.items?.[step.itemIndex] || {};
+function failEstimate(step) {
   const prev = [...active.log].reverse().find((x) => x.item === step.itemIndex && x.failure && Number(x.reps) > 0)?.reps ?? null;
-  const beat = step.plan.beat || null;
-  const usual = it.failure === 'all' && !beat && prev == null ? usualSet(ex.id, live('sessions')) : null;
-  const center = failureCenter({ prev, beat, usualReps: usual?.reps, all: it.failure === 'all', planReps: step.plan.reps });
-  const notes = [beat ? t('lastTimeN', beat) : '', prev != null ? t('prevSetN', prev) : ''].filter(Boolean);
-  const html = `<h2>${esc(t('howMany'))}</h2><p class="muted">${esc(`${ex.name} · ${t('setNofM', step.n, step.of)}`)}</p>
-    <div class="rc-big"><button type="button" class="step-btn" data-rc="-1" aria-label="${esc(t('less', t('reps')))}">−</button><input class="rc-val" data-rc-val inputmode="numeric" enterkeyhint="done" autocomplete="off" aria-label="${esc(t('reps'))}" value="${center}"><button type="button" class="step-btn" data-rc="1" aria-label="${esc(t('more', t('reps')))}">+</button></div>
-    <p class="muted small rc-note">${esc(notes.length ? notes.join(' · ') : t('rcGuess'))}</p>
-    ${weight != null ? stepper({ name: 'rcw', value: weight, step: kgStepOf(ex), min: 0, unit: 'kg', label: weightTexts(ex).label }) : ''}
-    <div class="button-row"><button type="button" class="btn primary" data-rc-save>${esc(t('pickReps'))}</button><button type="button" class="btn ghost" data-close>${esc(t('cancel'))}</button></div>`;
-  return openSheet(html, (form, close) => {
-    const input = form.querySelector('[data-rc-val]');
-    const reps = () => { const n = Math.round(Number(String(input.value).replace(',', '.'))); return Number.isFinite(n) && n > 0 ? n : null; };
-    const kg = () => (weight != null ? stepVal(form, 'rcw') ?? weight : null);
-    const show = () => {
-      const r = reps();
-      const save = form.querySelector('[data-rc-save]');
-      save.disabled = r == null;
-      save.textContent = r == null ? t('pickReps') : t('saveReps', `${r}${kg() != null ? ` × ${fmtNum(kg())} kg` : ''}`);
-    };
-    bindSteppers(form, () => show());
-    input.addEventListener('input', show);
-    input.addEventListener('focus', () => input.select());
-    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); input.blur(); } });
-    form.querySelectorAll('[data-rc]').forEach((b) => b.addEventListener('click', () => { input.value = String(Math.max(1, (reps() ?? center) + Number(b.dataset.rc))); show(); }));
-    form.querySelector('[data-rc-save]').addEventListener('click', () => { const r = reps(); if (r != null) close({ reps: r, ...(weight != null ? { weight: kg() } : {}) }); });
-    show();
-  });
+  return failureCenter({ prev, beat: step.plan.beat, planReps: step.plan.reps });
 }
 
 /** Tapping "kg · …" (v33): per dumbbell or in all, with the bar or per side, in all or per side / arm. */
@@ -822,7 +792,7 @@ function restBody() {
   const C = 691.15;
   const frac = left > 0 ? left / active.restPlanned : 0;
   const nextText = nxt && nex ? (nxt.kind === 'cardio' ? nex.name : `${nex.name} · ${t('setNofM', nxt.n, nxt.of)}${nxt.extra ? ` · ${t('tagExtra')}` : nxt.added != null ? ` · ${t('tagAdded')}` : ''}`) : '';
-  const nextAmount = nxt && nxt.kind === 'set' ? `${isFailureSet(nxt) ? (nxt.plan.beat ? `${t('toBeat')} ${nxt.plan.beat}` : 'max') : nxt.plan.reps ?? `${nxt.plan.seconds} s`}${nxt.plan.weight ? ` × ${fmtNum(nxt.plan.weight)}` : ''}` : '';
+  const nextAmount = nxt && nxt.kind === 'set' ? `${isFailureSet(nxt) ? `≈ ${failEstimate(nxt)}` : nxt.plan.reps ?? `${nxt.plan.seconds} s`}${nxt.plan.weight ? ` × ${fmtNum(nxt.plan.weight)}` : ''}` : '';
   // v38: how the set to failure just done went, against last time
   const from = W.restedFrom(active)?.step;
   const did = from && isFailureSet(from) ? active.log.find((x) => x.item === from.itemIndex && x.n === from.n && x.exerciseId === from.exerciseId) : null;
