@@ -8,7 +8,7 @@ import { icon } from '../ui/icons.js';
 import { stepper, bindSteppers, stepVal } from '../ui/parts.js';
 import { askConfirm, toast, openSheet } from '../ui/dialogs.js';
 import { machineOf, placeOf, whereText, measureLabel, training, increaseSettings, refreshEstimates, routineMinutes, bodyPrefs, weightTexts, weightAsChoices, withWhat } from '../data.js';
-import { increaseProposals, applyIncrease, measuresFor, totalWeight, lastResult, weightMode, BAR_KG, setsOf, setPlan, setsText, suggestWeight, defaultTargets, itemFromRows, nextOptions, nextItem, applyNext, usualSet, failureSuggestion, repChoices, failureCenter, idleInSession, trimSession } from '../model.js';
+import { increaseProposals, applyIncrease, measuresFor, totalWeight, lastResult, weightMode, BAR_KG, setsOf, setPlan, setsText, suggestWeight, defaultTargets, itemFromRows, nextOptions, nextItem, applyNext, usualSet, failureSuggestion, failureCenter, idleInSession, trimSession } from '../model.js';
 import * as W from '../workout.js';
 import { breakdownBar, setText } from './history.js';
 import { syncNow } from '../sync.js';
@@ -382,7 +382,8 @@ function setBody(step, ex) {
       <div class="w-grid2">
         ${step.plan.seconds != null
     ? `<div class="w-card stepcard">${stepper({ name: 'seconds', value: step.plan.seconds, step: 5, min: 0, label: t('seconds'), big: true })}<span class="w-extra" data-extra></span></div>`
-    : fail ? `<div class="w-card fail-card"><b class="fail-go">${esc(t('failGo'))}</b><small>${esc(t('failGoSub'))}</small>${step.plan.beat ? `<span class="fail-beat"><small>${esc(t('toBeat'))}</small><b>${step.plan.beat}</b></span>` : `<small class="fail-count">${esc(t('countAsYouGo'))}</small>`}</div>`
+    : fail ? `<div class="w-card stepcard fail-card${step.plan.beat ? ' beat' : ''}"><div class="stepper"><span class="stepper-label">${esc(step.plan.beat ? t('toBeat') : t('reps'))}</span><div class="stepper-row"><input class="stepper-value fail-num" readonly tabindex="-1" aria-label="${esc(step.plan.beat ? t('toBeat') : t('reps'))}" value="${step.plan.beat || 'max'}"></div></div>
+        <small class="fail-sub"><b>${esc(t('failGo'))}</b> · ${esc(step.plan.beat ? t('failGoSub') : t('countAsYouGo'))}</small></div>`
     : `<div class="w-card stepcard">${stepper({ name: 'reps', value: step.plan.reps, step: 1, min: 0, label: t('reps'), big: true })}<span class="w-extra" data-extra></span></div>`}
         ${step.plan.weight != null ? `<div class="w-card stepcard">${stepper({ name: 'weight', value: step.plan.weight, step: ex.equipment === 'dumbbell' ? 1 : 2.5, min: 0, label: weightTexts(ex).label, big: true, labelAction: active.trial ? '' : 'weight-as' })}</div>` : ''}
       </div>
@@ -422,9 +423,8 @@ function failureChip(step, ex, it) {
 }
 
 /**
- * "Quante ne hai fatte?": the reps (and kg) of a set to failure. Resolves {reps, weight} or null.
- * The numbers sit around the likeliest answer: the set just before today (tiredness), else last time's, else a guess.
- * Last time's is outlined, the set before today's dashed; − / + move the number and the row follows it (v40).
+ * "Quante ne hai fatte?" (v42): one number, already filled in with the likeliest (the set to failure just done
+ * today, else last time's for this set, else a guess); − / + or type it. Resolves {reps, weight} or null.
  */
 async function askFailureReps(step, ex, weight) {
   const it = state.routines.find((x) => x.id === active.routineId)?.items?.[step.itemIndex] || {};
@@ -432,32 +432,29 @@ async function askFailureReps(step, ex, weight) {
   const beat = step.plan.beat || null;
   const usual = it.failure === 'all' && !beat && prev == null ? usualSet(ex.id, live('sessions')) : null;
   const center = failureCenter({ prev, beat, usualReps: usual?.reps, all: it.failure === 'all', planReps: step.plan.reps });
-  const chips = (from) => repChoices(from).map((n) => `<button type="button" class="rc-chip${n === beat ? ' was' : ''}${n === prev ? ' prev' : ''}" data-rc-pick="${n}" aria-pressed="false">${n}</button>`).join('');
-  const notes = [beat ? t('lastWasRing', beat) : '', prev != null ? t('prevSetDash', prev) : ''].filter(Boolean);
+  const notes = [beat ? t('lastTimeN', beat) : '', prev != null ? t('prevSetN', prev) : ''].filter(Boolean);
   const html = `<h2>${esc(t('howMany'))}</h2><p class="muted">${esc(`${ex.name} · ${t('setNofM', step.n, step.of)}`)}</p>
-    <div class="rc-big"><button type="button" class="step-btn" data-rc="-1" aria-label="${esc(t('less', t('reps')))}">−</button><output class="rc-val" data-rc-val aria-live="polite">–</output><button type="button" class="step-btn" data-rc="1" aria-label="${esc(t('more', t('reps')))}">+</button></div>
-    <div class="rc-grid" data-rc-grid>${chips(center)}</div>
-    ${notes.length ? `<p class="muted small">${notes.map(esc).join(' · ')}</p>` : ''}
+    <div class="rc-big"><button type="button" class="step-btn" data-rc="-1" aria-label="${esc(t('less', t('reps')))}">−</button><input class="rc-val" data-rc-val inputmode="numeric" enterkeyhint="done" autocomplete="off" aria-label="${esc(t('reps'))}" value="${center}"><button type="button" class="step-btn" data-rc="1" aria-label="${esc(t('more', t('reps')))}">+</button></div>
+    <p class="muted small rc-note">${esc(notes.length ? notes.join(' · ') : t('rcGuess'))}</p>
     ${weight != null ? stepper({ name: 'rcw', value: weight, step: kgStepOf(ex), min: 0, unit: 'kg', label: weightTexts(ex).label }) : ''}
-    <div class="button-row"><button type="button" class="btn primary" data-rc-save disabled>${esc(t('pickReps'))}</button><button type="button" class="btn ghost" data-close>${esc(t('cancel'))}</button></div>`;
+    <div class="button-row"><button type="button" class="btn primary" data-rc-save>${esc(t('pickReps'))}</button><button type="button" class="btn ghost" data-close>${esc(t('cancel'))}</button></div>`;
   return openSheet(html, (form, close) => {
-    let reps = null;
-    const grid = form.querySelector('[data-rc-grid]');
+    const input = form.querySelector('[data-rc-val]');
+    const reps = () => { const n = Math.round(Number(String(input.value).replace(',', '.'))); return Number.isFinite(n) && n > 0 ? n : null; };
     const kg = () => (weight != null ? stepVal(form, 'rcw') ?? weight : null);
     const show = () => {
-      // the row of numbers follows − / +: when the number leaves it, the row is drawn again around it
-      const shown = [...grid.querySelectorAll('[data-rc-pick]')].map((b) => Number(b.dataset.rcPick));
-      if (reps != null && !shown.includes(reps)) grid.innerHTML = chips(reps);
-      form.querySelector('[data-rc-val]').textContent = reps == null ? '–' : String(reps);
-      grid.querySelectorAll('[data-rc-pick]').forEach((b) => { const on = Number(b.dataset.rcPick) === reps; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+      const r = reps();
       const save = form.querySelector('[data-rc-save]');
-      save.disabled = reps == null;
-      save.textContent = reps == null ? t('pickReps') : t('saveReps', `${reps}${kg() != null ? ` × ${fmtNum(kg())} kg` : ''}`);
+      save.disabled = r == null;
+      save.textContent = r == null ? t('pickReps') : t('saveReps', `${r}${kg() != null ? ` × ${fmtNum(kg())} kg` : ''}`);
     };
     bindSteppers(form, () => show());
-    grid.addEventListener('click', (e) => { const b = e.target.closest('[data-rc-pick]'); if (!b) return; reps = Number(b.dataset.rcPick); show(); });
-    form.querySelectorAll('[data-rc]').forEach((b) => b.addEventListener('click', () => { reps = Math.max(1, (reps ?? center) + Number(b.dataset.rc)); show(); }));
-    form.querySelector('[data-rc-save]').addEventListener('click', () => { if (reps != null) close({ reps, ...(weight != null ? { weight: kg() } : {}) }); });
+    input.addEventListener('input', show);
+    input.addEventListener('focus', () => input.select());
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); input.blur(); } });
+    form.querySelectorAll('[data-rc]').forEach((b) => b.addEventListener('click', () => { input.value = String(Math.max(1, (reps() ?? center) + Number(b.dataset.rc))); show(); }));
+    form.querySelector('[data-rc-save]').addEventListener('click', () => { const r = reps(); if (r != null) close({ reps: r, ...(weight != null ? { weight: kg() } : {}) }); });
+    show();
   });
 }
 

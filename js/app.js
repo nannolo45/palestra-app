@@ -15,6 +15,7 @@ import { historyView, sessionView } from './views/history.js';
 import { settingsView } from './views/settings.js';
 import { plansView, planView } from './views/plans.js';
 import { importView, importIncoming } from './views/import.js';
+import { alignRows } from './ui/parts.js';
 import { initWorkout, startView, workoutView, hasActive, activeWorkout, leaveWorkoutScreens, tryView, miniBar, miniTick, checkIdle } from './views/workout.js';
 import { refreshEstimates } from './data.js';
 import { refreshActiveWeek } from './plans.js';
@@ -73,7 +74,7 @@ export function render() {
   document.body.classList.toggle('mode-workout', dark);
   setWorkoutMode(dark);
   setActiveTab(r.name);
-  paint(view, resumeBanner(r) + current.html, (v) => { current.bind?.(v); placeTopActions(v); });
+  paint(view, resumeBanner(r) + current.html, (v) => { current.bind?.(v); placeTopActions(v); alignRows(v); });
   paintNavSync(isSyncing());
 }
 
@@ -93,6 +94,9 @@ setInterval(() => { if (pending) renderIfSafe(); }, 800);
 
 // Clocks in workout mode tick without redrawing the page.
 setInterval(() => { if (current?.tick) current.tick($('#view')); else miniTick(); }, 250);
+// v42: numbers side by side stay aligned when the width changes (labels wrap differently)
+window.addEventListener('resize', () => alignRows($('#view')));
+document.fonts?.ready?.then(() => alignRows($('#view')));
 // Away from the app (v40): a set or rest far too long turns into a pause, checked every few seconds and on return.
 setInterval(() => checkIdle(), 5000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkIdle(); });

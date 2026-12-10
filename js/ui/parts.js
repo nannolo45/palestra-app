@@ -92,3 +92,18 @@ export const COG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.27 
 export function gearLink() {
   return `<a class="gear only-narrow" href="#/settings" aria-label="${esc(t('settings'))}" title="${esc(t('settings'))}">${COG}</a>`;
 }
+
+/**
+ * v42: cards side by side show their numbers on the same line. The top part of each card (a stepcard's label, or
+ * any .al-head) gets the height of the tallest one in its row, so a label on two lines ("KG · CON LA SBARRA") no
+ * longer pushes its number below the one next to it.
+ */
+export function alignRows(root = document) {
+  for (const row of root.querySelectorAll('.w-grid2, .al-row')) {
+    const heads = [...row.children].map((c) => c.querySelector('.al-head, .stepcard .stepper-label') || (c.matches('.stepcard') ? c.querySelector('.stepper-label') : null)).filter(Boolean);
+    heads.forEach((h) => { h.style.minHeight = ''; });
+    if (heads.length < 2) continue;
+    const m = Math.max(...heads.map((h) => h.getBoundingClientRect().height));
+    heads.forEach((h) => { if (h.getBoundingClientRect().height < m - 0.5) h.style.minHeight = `${m}px`; });
+  }
+}

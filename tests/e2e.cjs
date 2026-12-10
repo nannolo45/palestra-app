@@ -91,7 +91,28 @@ function check(cond, msg) { if (cond) console.log(`  ok  ${msg}`); else { failur
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !/status of 404/.test(m.text())) errors.push(m.text()); });
   await page.clock.install({ time: new Date(2026, 9, 27, 18, 0) }); // Tue 27 Oct 2026, 18:00
-  const shot = (n, opts = {}) => page.screenshot({ path: path.join(SHOTS, `${n}.png`), ...opts });
+  // v42: big numbers side by side (two cards in a row) must sit on the same line; checked on every screenshot
+  const misaligned = [];
+  const alignCheck = async (label) => {
+    const bad = await page.evaluate(() => {
+      const out = [];
+      const big = (el) => [...el.querySelectorAll('*')].find((x) => x.getClientRects().length && parseFloat(getComputedStyle(x).fontSize) >= 26 && /\d/.test(x.value ?? x.textContent) && (x.value ?? x.textContent).trim().length <= 12 && (x.children.length === 0 || x.tagName === 'INPUT'));
+      for (const row of document.querySelectorAll('body *')) {
+        const cs = getComputedStyle(row);
+        if (!/grid|flex/.test(cs.display) || row.children.length < 2 || !row.getClientRects().length) continue;
+        const kids = [...row.children].filter((k) => k.getClientRects().length);
+        const tops = kids.map((k) => k.getBoundingClientRect().top);
+        if (kids.length < 2 || Math.max(...tops) - Math.min(...tops) > 2) continue; // not side by side
+        const nums = kids.map(big).filter(Boolean);
+        if (nums.length < 2) continue;
+        const ys = nums.map((x) => { const r = x.getBoundingClientRect(); return r.top + r.height / 2; });
+        if (Math.max(...ys) - Math.min(...ys) > 3) out.push(`${String(row.className).split(' ').join('.') || row.tagName}: ${nums.map((x, i) => `${(x.value ?? x.textContent).trim()}@${Math.round(ys[i])}`).join(' / ')}`);
+      }
+      return out;
+    }).catch(() => []);
+    for (const b of bad) misaligned.push(`${label}: ${b}`);
+  };
+  const shot = async (n, opts = {}) => { await alignCheck(n); return page.screenshot({ path: path.join(SHOTS, `${n}.png`), ...opts }); };
   // v35: Rimanda puts the whole exercise off; tap it until the exercise wanted is on screen
   const putOffUntil = async (sel) => {
     for (let i = 0; i < 6 && !(await page.$(sel)); i++) { await page.click('.w-foot [data-action=postpone]'); await page.waitForTimeout(120); }
@@ -295,6 +316,7 @@ function check(cond, msg) { if (cond) console.log(`  ok  ${msg}`); else { failur
       await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(120);
       const r = await page.evaluate(() => { const m = document.querySelector('.w-screen.fit .w-main'); const f = document.querySelector('.w-screen.fit .w-foot'); const fb = f ? f.getBoundingClientRect().bottom : 0; return { over: m ? m.scrollHeight - m.clientHeight : -1, foot: f ? Math.round(fb) : -1, page: document.documentElement.scrollHeight - innerHeight }; });
       check(r.over !== -1 && r.page <= 1 && r.foot <= h + 1 && (!strict || r.over <= 1), `${label} fits ${w}×${h} (${JSON.stringify(r)})`);
+      await alignCheck(`${label} ${w}×${h}`);
     }
     await page.setViewportSize(vp); await page.waitForTimeout(80);
   };
@@ -803,6 +825,7 @@ function check(cond, msg) { if (cond) console.log(`  ok  ${msg}`); else { failur
       return [...new Set(out)].slice(0, 6);
     });
     check(bad.length === 0, `${label}: nothing wider than the screen${bad.length ? ` (${bad.join('; ')})` : ''}`);
+    await alignCheck(label);
   };
   await page.setViewportSize({ width: 320, height: 700 });
   const planId = await page.evaluate(() => location.hash);
@@ -1401,13 +1424,13 @@ function check(cond, msg) { if (cond) console.log(`  ok  ${msg}`); else { failur
   await go('#/start/v38r'); await page.waitForSelector('[data-action=go]'); await page.click('[data-action=go]');
   await page.waitForSelector('[data-action=done]');
   check(Boolean(await page.$('.fail-card')) && !(await page.$('[data-stepper=reps]')), 'v38: a set to failure has no reps on screen');
-  check((await page.textContent('.fail-beat b')).trim() === '19' && (await page.textContent('[data-action=done]')).includes('Ho finito'), 'it shows last time\'s 19 to beat, and "Ho finito"');
+  check((await page.inputValue('.fail-card.beat .fail-num')) === '19' && (await page.textContent('[data-action=done]')).includes('Ho finito'), 'it shows last time\'s 19 to beat, and "Ho finito"');
   await shot('v38-set');
   await fitsAt('v38: set to failure');
-  await page.click('[data-action=done]'); await page.waitForSelector('#modal[open] .rc-grid');
-  check(await page.$eval('#modal [data-rc-save]', (b) => b.disabled), 'nothing is saved until a number is picked');
-  check(Boolean(await page.$('#modal .rc-chip.was[data-rc-pick="19"]')), 'last time\'s number is outlined');
-  await page.click('#modal [data-rc-pick="21"]');
+  await page.click('[data-action=done]'); await page.waitForSelector('#modal[open] [data-rc-val]');
+  check((await page.inputValue('#modal [data-rc-val]')) === '19' && (await page.textContent('#modal .rc-note')).includes('la volta scorsa 19'), 'v42: one number, filled in with last time\'s 19');
+  check(!(await page.$('#modal .rc-chip')), 'v42: no grid of numbers');
+  await page.fill('#modal [data-rc-val]', '21');
   check((await page.textContent('#modal [data-rc-save]')).includes('21 × 6 kg'), 'Salva says what will be saved');
   await shot('v38-how-many');
   await page.click('#modal [data-rc-save]'); await page.waitForSelector('.ring');
@@ -1417,24 +1440,24 @@ function check(cond, msg) { if (cond) console.log(`  ok  ${msg}`); else { failur
   await shot('v38-rest');
   await fitsAt('v38: rest after a set to failure');
   await page.click('[data-action=end-rest]'); await page.waitForSelector('[data-action=done]');
-  await page.click('[data-action=done]'); await page.waitForSelector('#modal[open] .rc-grid');
+  await page.click('[data-action=done]'); await page.waitForSelector('#modal[open] [data-rc-val]');
   await page.click('#modal [data-close]'); await page.waitForTimeout(150);
   check((await page.evaluate(async () => (await import('/js/views/workout.js')).activeWorkout().log.length)) === 1 && Boolean(await page.$('.fail-card')), 'Annulla logs nothing and stays on the set');
-  await page.click('[data-action=done]'); await page.waitForSelector('#modal[open] .rc-grid');
-  check(Boolean(await page.$('#modal .rc-chip.prev[data-rc-pick="21"]')), 'v40: the set before today is dashed');
+  await page.click('[data-action=done]'); await page.waitForSelector('#modal[open] [data-rc-val]');
+  check((await page.inputValue('#modal [data-rc-val]')) === '21', 'v40: it starts from the set before today');
   await page.click('#modal [data-rc="-1"]'); await page.click('#modal [data-rc="-1"]'); await page.click('#modal [data-rc-save]'); await page.waitForSelector('.ring');
   { const e = await page.evaluate(async () => (await import('/js/views/workout.js')).activeWorkout().log.at(-1)); check(e.reps === 19, `v40: − / + start from the set before today (${e.reps})`); }
   await page.click('[data-action=end-rest]'); await page.waitForSelector('[data-action=done]');
-  await page.click('[data-action=done]'); await page.waitForSelector('#modal[open] .rc-grid'); await page.click('#modal [data-rc-pick="15"]'); await page.click('#modal [data-rc-save]'); await page.waitForSelector('.ring');
+  await page.click('[data-action=done]'); await page.waitForSelector('#modal[open] [data-rc-val]'); await page.fill('#modal [data-rc-val]', '15'); await page.click('#modal [data-rc-save]'); await page.waitForSelector('.ring');
   await page.click('[data-action=end-rest]'); await page.waitForSelector('[data-action=done]');
   // the bench, never done to failure, still planned at the usual 40 kg: about half is offered
   check((await page.textContent('h1.w-ex')).includes('Panca') && (await page.textContent('.sug-chip')).includes('20 kg'), 'first time to failure at the usual kg: "circa 20 kg" offered');
-  check(!(await page.$('.fail-beat')), 'no number to beat the first time');
+  check(!(await page.$('.fail-card.beat')) && (await page.inputValue('.fail-num')) === 'max', 'no number to beat the first time');
   await fitsAt('v38: first set to failure with the kg chip');
   await page.click('[data-action=use-sug]');
   check((await page.inputValue('[data-stepper=weight] input')) === '20', 'Usa puts 20 kg');
-  await page.click('[data-action=done]'); await page.waitForSelector('#modal[open] .rc-grid');
-  check(Boolean(await page.$('#modal [data-rc-pick="20"]')), 'the numbers sit around twice the usual reps');
+  await page.click('[data-action=done]'); await page.waitForSelector('#modal[open] [data-rc-val]');
+  check((await page.inputValue('#modal [data-rc-val]')) === '20', 'it starts from twice the usual reps');
   await page.click('#modal [data-close]'); await page.waitForTimeout(100);
   await page.evaluate(async () => { const st = await import('/js/store.js'); await st.kvDel('active'); });
   await page.evaluate(async () => { const m = await import('/js/views/workout.js'); await m.initWorkout(); });
@@ -1443,13 +1466,12 @@ function check(cond, msg) { if (cond) console.log(`  ok  ${msg}`); else { failur
   console.log('v40');
   await go('#/start/v38r'); await page.waitForSelector('[data-action=go]'); await page.click('[data-action=go]');
   await page.waitForSelector('[data-action=done]');
-  await page.click('[data-action=done]'); await page.waitForSelector('#modal[open] .rc-grid');
+  await page.click('[data-action=done]'); await page.waitForSelector('#modal[open] [data-rc-val]');
   for (let i = 0; i < 8; i++) await page.click('#modal [data-rc="-1"]');
-  {
-    const val = (await page.textContent('#modal [data-rc-val]')).trim();
-    const chips = await page.$$eval('#modal [data-rc-pick]', (bs) => bs.map((b) => Number(b.dataset.rcPick)));
-    check(val === '11' && chips.includes(11) && Boolean(await page.$('#modal .rc-chip.on[data-rc-pick="11"]')), `v40: the row of numbers follows − to ${val} (${chips.join(',')})`);
-  }
+  check((await page.inputValue('#modal [data-rc-val]')) === '11' && (await page.textContent('#modal [data-rc-save]')).includes('11 × 6 kg'), 'v42: − goes down from 19 to 11');
+  await page.fill('#modal [data-rc-val]', '');
+  check(await page.$eval('#modal [data-rc-save]', (b) => b.disabled), 'v42: nothing is saved without a number');
+  await page.fill('#modal [data-rc-val]', '11');
   await shot('v40-how-many');
   await page.click('#modal [data-close]'); await page.waitForTimeout(100);
   // two days away during a set: paused from 15 minutes in, the time since doesn't count
@@ -1531,6 +1553,7 @@ function check(cond, msg) { if (cond) console.log(`  ok  ${msg}`); else { failur
     await page.keyboard.press('Escape'); }
   await page.setViewportSize({ width: 390, height: 844 });
 
+  check(misaligned.length === 0, `numbers side by side line up${misaligned.length ? `:\n    ${[...new Set(misaligned)].join('\n    ')}` : ''}`);
   check(errors.length === 0, `no errors in the page${errors.length ? `: ${errors.join(' | ')}` : ''}`);
   await browser.close();
   srv.close();
