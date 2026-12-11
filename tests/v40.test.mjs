@@ -69,3 +69,16 @@ test('v40: Correggi i tempi takes the dead time out of a saved session, or sets 
   assert.equal(h.minutes, 70);
   assert.equal(h.breakdown.work + h.breakdown.rest + h.breakdown.walk, 70 * 60);
 });
+
+test('v44: after Riprendi the workout does not pause itself again straight away', () => {
+  const t0 = 1e12;
+  let w = W.newWorkout(routine, exercises, { now: t0 });
+  w = W.completeStep(w, { reps: 10 }, t0 + 60e3);
+  const back = t0 + 60e3 + 2 * H;
+  w = W.resume(W.capIdle(w, back), back);
+  assert.equal(W.capIdle(w, back + 5e3), w);
+  assert.equal(W.capIdle(w, back + 14 * 60e3), w);
+  const again = W.capIdle(w, back + 16 * 60e3);
+  assert.ok(again.autoPause); // away again: 15 minutes after Riprendi
+  assert.equal(again.pausedAt, back + 15 * 60e3);
+});

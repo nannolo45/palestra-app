@@ -438,7 +438,11 @@ export function capIdle(w, now = Date.now()) {
   if (!w || w.trial || w.phase === 'done' || isPaused(w)) return w;
   const cap = idleCap(w);
   if (cap == null) return w;
-  const over = phaseSec(w, now) - cap;
+  // after Riprendi from an auto pause the clock for the cap starts again from then (v44): the phase is already past
+  // its cap, and measuring from its start paused it again within seconds
+  const back = w.pauses.filter((p) => p.auto && p.to != null && p.to > w.phaseStart).reduce((a, p) => Math.max(a, p.to), 0);
+  const ran = back ? Math.floor(activeMs(back, now, w.pauses) / 1000) : phaseSec(w, now);
+  const over = ran - (back ? 15 * 60 : cap);
   if (over <= 0) return w;
   const lastEnd = Math.max(0, ...w.pauses.map((p) => p.to || 0));
   return { ...w, pausedAt: Math.max(now - over * 1000, w.phaseStart, lastEnd), autoPause: true };
