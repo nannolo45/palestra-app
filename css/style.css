@@ -1487,3 +1487,16 @@ html.native .kit-gh { top: calc(var(--sticky-top, 0px) + var(--sb)); }
 .est-note { font-weight: 500; font-style: italic; }
 /* v45: the regular typefaces are taller than Barlow Condensed: on short phones the rest circle gives way to the questions */
 @media (max-height: 700px) { .w-screen.fit .w-main.ask .ring { width: min(200px, 16.5dvh, 60vw); height: min(200px, 16.5dvh, 60vw); } }
+/* v46: illustrations. The picture (transparent, with its floor shadow) and, on top, its accent layer: plates, dumbbells,
+   kettlebells and weight stacks are drawn light grey and take the theme's accent by multiply, through their mask. */
+.art { position: relative; display: block; width: 100%; height: 100%; }
+.art img { width: 100%; height: 100%; object-fit: contain !important; display: block; margin: 0 !important; background: none !important; border-radius: 0 !important; }
+.art i { position: absolute; inset: 0; background: var(--yellow); mix-blend-mode: multiply; -webkit-mask: center / contain no-repeat; mask: center / contain no-repeat; pointer-events: none; }
+.thumb .art, .w-thumb .art, .ov-first .art { transform: scale(1.2); }
+.thumb:has(.art), .cat-row .thumb:has(.art) { background: var(--chip); }
+.w-thumb:has(.art) { background: var(--d-btn, #283132); }
+.ov-first .art { width: 64px; height: 64px; flex-shrink: 0; border-radius: 12px; overflow: hidden; background: var(--d-btn); }
+.pic-cand .art { aspect-ratio: 4 / 3; height: auto; border-radius: 8px; background: var(--chip); overflow: hidden; }
+.pic-frame.art-frame { background: var(--chip); }
+.pic-frame .art { height: 280px; }
+.viewer .art { flex: 1; min-height: 0; margin: 14px 0; }

@@ -14,7 +14,7 @@ echo "Palestra v$version"
 
 rm -rf www && mkdir www
 cp -r "$root"/index.html "$root"/manifest.webmanifest "$root"/guide-it.html "$root"/guide-en.html \
-      "$root"/css "$root"/js "$root"/lib "$root"/fonts "$root"/icons "$root"/guide www/
+      "$root"/css "$root"/js "$root"/lib "$root"/fonts "$root"/icons "$root"/guide "$root"/img www/
 
 npm install --no-audit --no-fund
 rm -rf android

@@ -4,6 +4,8 @@
 //   picture: { lib: 'fedb', id, name, n }   (n = how many frames: start and end)   or   picture: { none: true }
 // Exercises have Italian (or the person's own) names, so suggestions translate the usual Italian gym words first.
 
+import { ART } from './art.js';
+
 let index = null;
 let loading = null;
 
@@ -23,12 +25,37 @@ export function loadIndex() {
 export const indexReady = () => Boolean(index);
 
 const BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/';
-/** Address of a frame (0 = start, 1 = end). */
+// v46: our own illustrations (a 3D clay figure, one picture per exercise) replace the photos wherever there is one:
+// img/ex/<id>.webp, plus <id>.m.webp, the mask of the parts drawn in the theme's accent (plates, dumbbells, stacks).
+const ART_DIR = 'img/ex/';
+export const hasArt = (id) => ART.has(id);
+export const isArt = (pic) => Boolean(pic && pic.id && ART.has(pic.id));
+/** Address of a frame (0 = start, 1 = end); an illustration has one frame. */
 export function frameUrl(pic, frame = 0) {
   if (!pic || pic.none || !pic.id) return '';
+  if (ART.has(pic.id)) return `${ART_DIR}${encodeURIComponent(pic.id)}.webp`;
   return `${BASE}${encodeURIComponent(pic.id).replace(/%2F/g, '/')}/${Math.min(frame, (pic.n || 1) - 1)}.jpg`;
 }
-export const hasPicture = (ex) => Boolean(ex && ex.picture && ex.picture.id);
+/** How many frames a picture has: 2 for the photos (start, end), 1 for an illustration. */
+export const framesOf = (pic) => (isArt(pic) ? 1 : (pic && pic.n) || 1);
+/** The exercise's picture: the one chosen, or (v46) the illustration of the catalogue entry it came from. */
+export function pictureOf(ex) {
+  if (!ex) return null;
+  if (ex.picture && ex.picture.id) return ex.picture;
+  if (ex.picture && ex.picture.none) return null;
+  return ex.catalogId && ART.has(ex.catalogId) ? { lib: 'fedb', id: ex.catalogId, name: ex.name, n: 1 } : null;
+}
+export const hasPicture = (ex) => Boolean(pictureOf(ex));
+const attr = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+/** The picture as HTML: a plain <img>, or for an illustration the <img> with its accent layer on top. */
+export function picImg(url, attrs = 'alt=""') {
+  if (!url) return '';
+  if (!url.startsWith(ART_DIR)) return `<img src="${attr(url)}" ${attrs}>`;
+  const mask = url.replace(/\.webp$/, '.m.webp');
+  // the mask is set inline: a url() inside a custom property would resolve against css/, not the page
+  const m = `url('${attr(mask)}')`;
+  return `<span class="art"><img src="${attr(url)}" ${attrs}><i style="-webkit-mask-image:${m};mask-image:${m}"></i></span>`;
+}
 
 // ---- matching ----
 

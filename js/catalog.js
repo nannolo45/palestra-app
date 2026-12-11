@@ -1,7 +1,7 @@
 // The exercise catalogue (v27): free-exercise-db (the same as the pictures, public domain), about 750 exercises
 // without the stretches, with Italian names for the usual ones (catalog-it.js). Each one already knows its muscle,
 // equipment and pictures; adding it makes it one of yours (exercises[].catalogId).
-import { loadIndex } from './pictures.js';
+import { loadIndex, hasArt } from './pictures.js';
 import { IT_NAMES } from './catalog-it.js';
 import { regionOfMuscle } from './body.js';
 
@@ -99,7 +99,7 @@ export function searchCatalog(list, q, { region = '', equipment = '' } = {}) {
 
 /** The exercise record for a catalogue entry. */
 export function exerciseFrom(c, lang, rest = 90) {
-  const ex = { name: nameIn(c, lang), type: c.type, muscles: c.type === 'cardio' || !c.muscle ? [] : [c.muscle], notes: '', increase: { mode: 'type' }, catalogId: c.id, ...(c.n !== 0 ? { picture: { lib: 'fedb', id: c.id, name: c.en, n: c.n || 2 } } : {}) };
+  const ex = { name: nameIn(c, lang), type: c.type, muscles: c.type === 'cardio' || !c.muscle ? [] : [c.muscle], notes: '', increase: { mode: 'type' }, catalogId: c.id, ...(c.n !== 0 || hasArt(c.id) ? { picture: { lib: 'fedb', id: c.id, name: c.en, n: c.n || 1 } } : {}) };
   if (c.type === 'weights') ex.equipment = c.equipment;
   if (c.type === 'cardio') ex.cardio = { kind: cardioKind(c.en), targets: {} };
   if (c.type !== 'cardio') ex.defaultRest = rest;

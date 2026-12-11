@@ -235,7 +235,8 @@ function check(cond, msg) { if (cond) console.log(`  ok  ${msg}`); else { failur
   await page.waitForSelector('[data-action=pick-picture]');
   await page.click('[data-action=pick-picture]');
   await page.waitForSelector('#modal .pic-cand');
-  check((await page.textContent('#modal .pic-cand span')).includes('Leg Press'), `first suggestion for Leg press (${await page.textContent('#modal .pic-cand span')})`);
+  check((await page.textContent('#modal .pic-cand > span:not(.art)')).includes('Leg Press'), `first suggestion for Leg press (${await page.textContent('#modal .pic-cand > span:not(.art)')})`);
+  check(Boolean(await page.$('#modal .pic-cand .art img[src^="img/ex/"]')), 'v46: the suggestions are our illustrations');
   await page.fill('#pic-q', 'panca');
   await page.waitForTimeout(400);
   check((await page.textContent('#modal .pic-grid')).includes('Bench'), 'the search takes Italian');
@@ -245,9 +246,9 @@ function check(cond, msg) { if (cond) console.log(`  ok  ${msg}`); else { failur
   await shot('p1-picker', { fullPage: true });
   await page.click('#modal [value=ok]');
   await page.waitForSelector('.pic-card');
-  check((await page.$$('.pic-frames button')).length === 2, 'start and end positions');
-  await page.click('.pic-frames [data-frame="1"]');
-  check((await page.getAttribute('.pic-frame img', 'src')).endsWith('/1.jpg'), 'the end position shows the second drawing');
+  // v46: an illustration is one picture (no start / end), with the accent layer on top
+  check((await page.$$('.pic-frames button')).length === 0, 'v46: one illustration, no start and end');
+  check((await page.getAttribute('.pic-frame img', 'src')).startsWith('img/ex/') && Boolean(await page.$('.pic-frame .art i')), 'v46: the illustration with its accent layer');
   // your own photo of the machine
   const jpg = fs.readdirSync('/tmp/fedb/exercises').map((d) => path.join('/tmp/fedb/exercises', d, '0.jpg')).find((f) => fs.existsSync(f));
   if (jpg) {
@@ -376,7 +377,7 @@ function check(cond, msg) { if (cond) console.log(`  ok  ${msg}`); else { failur
   check((await page.$$('.viewer-seg button')).length === 2, 'the viewer offers Macchina and Esercizio');
   check((await page.getAttribute('.viewer img', 'src')).startsWith('data:'), 'your photo first');
   await page.click('.viewer-seg button >> nth=1');
-  check((await page.getAttribute('.viewer img', 'src')).includes('free-exercise-db'), 'then the drawing');
+  check((await page.getAttribute('.viewer img', 'src')).startsWith('img/ex/'), 'then the illustration');
   await shot('p4-viewer');
   await page.click('.viewer-close');
   check(!(await page.$('.viewer')), 'the viewer closes');

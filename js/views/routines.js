@@ -16,6 +16,7 @@ import {
 } from '../data.js';
 import { moveItem, plannedAhead, measuresFor, defaultTargets, setsText, setsOf, setPlan, itemFromRows, variedSets, suggestWeight, usualSet, failureSuggestion } from '../model.js';
 import { thumbOf, openViewer } from './pictures.js';
+import { picImg } from '../pictures.js';
 import { activeInfo, allDays, plans, plansWith, savePlan, routineToText } from '../plans.js';
 import { listKit, colorOf } from '../ui/listkit.js';
 import { catalogList, catalogFor, catRow, adopt, matches } from '../ui/expick.js';
@@ -170,7 +171,7 @@ export function routineView(id, { pane = false } = {}) {
     }
     return `${walk}<div class="row card-row static${miss ? ' missing' : ''}">
       <span class="num-dot">${i + 1}</span>
-      ${thumbOf(ex) ? `<button type="button" class="thumb" data-viewer="${esc(ex.id)}" aria-label="${esc(t('viewPicture'))}"><img src="${esc(thumbOf(ex))}" alt="" loading="lazy"></button>` : ''}
+      ${thumbOf(ex) ? `<button type="button" class="thumb" data-viewer="${esc(ex.id)}" aria-label="${esc(t('viewPicture'))}">${picImg(thumbOf(ex), 'alt="" loading="lazy"')}</button>` : ''}
       <span class="row-text"><span class="row-title"><button type="button" class="row-open" data-item="${ix}" aria-haspopup="dialog">${esc(ex.name)}</button>${standIn ? ` <span class="standin-tag">${esc(t('insteadOf', orig.name))}</span>` : ''}</span><span class="row-sub">${esc(whereText(ex) || typeLabel(ex))}</span>
       ${miss ? `<span class="warn-line">${icon('alert', 13)}${esc(t('needsAt', t(`eqk_${miss.need}`), gymName(gym)))}</span>` : ''}
       ${standIn ? `<button type="button" class="link-btn small" data-unalt="${esc(r.id)}|${ix}|${esc(gid)}">${esc(t('backToOrig', orig.name))}</button>` : ''}

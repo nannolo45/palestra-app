@@ -14,6 +14,7 @@ import { breakdownBar, setText } from './history.js';
 import { syncNow } from '../sync.js';
 import { playSound, unlockAudio, alarmOf } from '../sound.js';
 import { thumbOf, openViewer } from './pictures.js';
+import { picImg } from '../pictures.js';
 import { nativeKeepAwake } from '../native.js';
 import { catalogList, catalogFor, catRow, adopt, matches } from '../ui/expick.js';
 import { regionOf, regionColor, regionName } from '../body.js';
@@ -217,7 +218,7 @@ function readyView(r) {
   const zones = new Set(items.map((x) => placeOf(x.ex)?.id).filter(Boolean)).size;
   const countdown = training().start === 'countdown';
   const th = first ? thumbOf(first.ex) : '';
-  const firstCard = first ? `<div class="w-card ov-first">${th ? `<img src="${esc(th)}" alt="">` : `<span class="ov-ph">${icon('dumbbell', 26)}</span>`}<div><small>${esc(t(countdown ? 'firstUp' : 'startsWith'))}</small><b>${esc(`${first.ex.name} · ${planShort(first.it, first.ex)}`)}</b><small>${esc(whereText(first.ex) || '')}</small></div></div>` : '';
+  const firstCard = first ? `<div class="w-card ov-first">${th ? picImg(th) : `<span class="ov-ph">${icon('dumbbell', 26)}</span>`}<div><small>${esc(t(countdown ? 'firstUp' : 'startsWith'))}</small><b>${esc(`${first.ex.name} · ${planShort(first.it, first.ex)}`)}</b><small>${esc(whereText(first.ex) || '')}</small></div></div>` : '';
   const left = Math.max(0, Math.ceil((pendingStart.until - Date.now()) / 1000));
   const html = `<div class="w-screen">
     <header class="w-head"><a class="w-icon" href="#/routine/${encodeURIComponent(r.id)}" aria-label="${esc(t('cancel'))}">${icon('close')}</a>
@@ -649,7 +650,7 @@ function machineCard(ex) {
   const th = thumbOf(ex);
   if (!m && !p && !th) return '';
   return `<div class="w-card machine">${m || p ? `<span class="w-mnum">${esc(m?.number || '·')}</span><div><b>${esc(p?.name || m?.name || '')}</b><small>${esc(m?.settings || (m && p ? m.name : ''))}</small></div>` : '<div></div>'}
-    ${th ? `<button type="button" class="w-thumb" data-action="viewer" aria-label="${esc(t('viewPicture'))}"><img src="${esc(th)}" alt=""></button>` : ''}</div>`;
+    ${th ? `<button type="button" class="w-thumb" data-action="viewer" aria-label="${esc(t('viewPicture'))}">${picImg(th)}</button>` : ''}</div>`;
 }
 
 function prevSummary(ex, s) {

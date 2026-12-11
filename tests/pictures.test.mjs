@@ -41,5 +41,7 @@ test('suggestions find the usual Italian gym names', async () => {
 test('search box takes English too, and frames have an address', async () => {
   assert.ok((await suggest(null, { query: 'hip thrust' }))[0].name.includes('Hip Thrust'));
   assert.equal(translate('Panca inclinata con manubri'), 'incline dumbbell press');
-  assert.equal(frameUrl({ id: 'Wide-Grip_Lat_Pulldown', n: 2 }, 1), 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/Wide-Grip_Lat_Pulldown/1.jpg');
+  // v46: an exercise with an illustration gets ours (one frame); the rest keep the photos
+  assert.equal(frameUrl({ id: 'Wide-Grip_Lat_Pulldown', n: 2 }, 1), 'img/ex/Wide-Grip_Lat_Pulldown.webp');
+  assert.equal(frameUrl({ id: '90_90_Hamstring', n: 2 }, 1), 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/90_90_Hamstring/1.jpg');
 });

@@ -5,7 +5,7 @@ import { REGION_KEYS, MUSCLE_KEYS, REGIONS, regionOf, regionName, muscleName, mu
 import { esc, fmtNum, shortDate, num } from '../ui/format.js';
 import { icon } from '../ui/icons.js';
 import { backLink, stepper, bindSteppers, stepVal, segmented, empty, exTag, trainHead } from '../ui/parts.js';
-import { hasPicture, frameUrl } from '../pictures.js';
+import { frameUrl, pictureOf, picImg, framesOf, hasArt } from '../pictures.js';
 import { pickPicture, machinePhotoBlock, bindPhotoInputs, missingPictures, picturesOn } from './pictures.js';
 import { askConfirm, toast, closeOnTapOutside } from '../ui/dialogs.js';
 import {
@@ -163,9 +163,9 @@ function catalogView() {
         box.innerHTML = `<p class="muted small">${esc(t('nFound', found.length))}</p>
           <div class="card list">${found.slice(0, C.limit).map((c) => {
             const yours = yoursFor(c, mineNow);
-            const th = picturesOn() && c.n ? frameUrl({ id: c.id, n: c.n }, 0) : '';
+            const th = picturesOn() && (c.n || hasArt(c.id)) ? frameUrl({ id: c.id, n: c.n }, 0) : '';
             return `<div class="row list-row cat-row">
-              ${th ? `<span class="thumb"><img src="${esc(th)}" alt="" loading="lazy"></span>` : `<span class="cat-dot" style="background:${regionColor(c.region)}"></span>`}
+              ${th ? `<span class="thumb">${picImg(th, 'alt="" loading="lazy"')}</span>` : `<span class="cat-dot" style="background:${regionColor(c.region)}"></span>`}
               <span class="row-text"><span class="row-title">${esc(nameIn(c, lang))}</span><span class="row-sub">${esc([c.muscle ? muscleName(c.muscle, lang) : regionName(c.region, lang), c.type === 'weights' ? t(`eq_${c.equipment}`) : t(`type_${c.type}`)].filter(Boolean).join(' · '))}</span></span>
               ${yours ? `<a class="cat-have" href="#/exercise/${encodeURIComponent(yours.id)}">✓ ${esc(t('yours'))}</a>` : `<button type="button" class="cat-plus" data-add-cat="${esc(c.id)}" aria-label="${esc(t('addX', nameIn(c, lang)))}" title="${esc(t('add'))}">${icon('plus', 18)}</button>`}
             </div>`;
@@ -441,13 +441,14 @@ function weightAsBlock(ex) {
 
 function pictureBlock(ex) {
   if (!picturesOn()) return '';
-  if (!hasPicture(ex)) {
+  const pic = pictureOf(ex);
+  if (!pic) {
     return `<button type="button" class="btn dashed wide" data-action="pick-picture">${icon('image', 18)}${esc(ex.picture?.none ? t('picChooseAgain') : t('picChoose'))}</button>`;
   }
-  const two = (ex.picture.n || 1) > 1;
+  const two = framesOf(pic) > 1;
   return `<section class="card pic-card">
-      <div class="pic-frame"><img src="${esc(frameUrl(ex.picture, picFrame))}" alt="${esc(`${ex.picture.name} · ${picFrame ? t('picEnd') : t('picStart')}`)}">
+      <div class="pic-frame${two ? '' : ' art-frame'}">${picImg(frameUrl(pic, two ? picFrame : 0), `alt="${esc(two ? `${pic.name} · ${picFrame ? t('picEnd') : t('picStart')}` : pic.name)}"`)}
         ${two ? `<span class="pic-frames" role="group" aria-label="${esc(t('picMovement'))}"><button type="button" data-frame="0" class="${picFrame ? '' : 'on'}" aria-pressed="${!picFrame}">${esc(t('picStart'))}</button><button type="button" data-frame="1" class="${picFrame ? 'on' : ''}" aria-pressed="${Boolean(picFrame)}">${esc(t('picEnd'))}</button></span>` : ''}</div>
-      <div class="pic-foot"><small>${esc(`${ex.picture.name} · ${t('picSource')}`)}</small><button type="button" class="btn small" data-action="pick-picture">${esc(t('change'))}</button></div>
+      <div class="pic-foot"><small>${esc(two ? `${pic.name} · ${t('picSource')}` : pic.name)}</small><button type="button" class="btn small" data-action="pick-picture">${esc(t('change'))}</button></div>
     </section>`;
 }

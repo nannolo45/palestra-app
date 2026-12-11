@@ -16,7 +16,7 @@ import { activeInfo } from '../plans.js';
 // Shown at the bottom of Settings. Keep in step with VERSION in sw.js: changing sw.js is what makes phones update.
 import { themeChoice, applyTheme, lookChoice, setLook, resetLook, THEMES, ACCENTS, FONTS, THEME_FONT, isDark } from '../theme.js';
 
-export const APP_VERSION = 'v45';
+export const APP_VERSION = 'v46';
 const VERSION = APP_VERSION;
 
 function statusCard() {

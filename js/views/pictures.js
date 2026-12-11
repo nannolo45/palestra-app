@@ -5,7 +5,7 @@ import { t } from '../i18n.js';
 import { esc } from '../ui/format.js';
 import { icon } from '../ui/icons.js';
 import { openSheet, toast } from '../ui/dialogs.js';
-import { suggest, frameUrl, toPicture, hasPicture } from '../pictures.js';
+import { suggest, frameUrl, toPicture, pictureOf, picImg, framesOf, isArt } from '../pictures.js';
 import { photoOf, setPhoto, removePhoto, shrink } from '../photos.js';
 import { machineOf } from '../data.js';
 
@@ -19,7 +19,7 @@ function grid(items, sel) {
   if (!items) return `<p class="muted pic-wait">${esc(t('picLoading'))}</p>`;
   if (!items.length) return `<p class="muted pic-wait">${esc(t('picNothing'))}</p>`;
   return `<div class="pic-grid">${items.map((it) => `<button type="button" class="pic-cand${it.id === sel ? ' on' : ''}" data-pic="${esc(it.id)}" aria-pressed="${it.id === sel}">
-      <img src="${esc(frameUrl({ id: it.id, n: it.n }, 0))}" alt="" loading="lazy"><span>${esc(it.name)}</span></button>`).join('')}</div>`;
+      ${picImg(frameUrl({ id: it.id, n: it.n }, 0), 'alt="" loading="lazy"')}<span>${esc(it.name)}</span></button>`).join('')}</div>`;
 }
 
 /**
@@ -59,7 +59,7 @@ export function pickPicture(ex) {
 
 const run = { ids: null, i: 0, items: null, sel: null, chosen: {} };
 
-export const missingPictures = () => (picturesOn() ? live('exercises') : []).filter((e) => !e.picture).sort((a, b) => String(a.name).localeCompare(b.name));
+export const missingPictures = () => (picturesOn() ? live('exercises') : []).filter((e) => !e.picture && !pictureOf(e)).sort((a, b) => String(a.name).localeCompare(b.name));
 
 export function picturesView() {
   if (!run.ids) Object.assign(run, { ids: missingPictures().map((e) => e.id), i: 0, items: null, sel: null, chosen: {} });
@@ -70,7 +70,7 @@ export function picturesView() {
     return {
       html: `<a class="set-back" href="#/exercises">← ${esc(t('tab_exercises'))}</a><h1 class="title">${esc(n ? t('picDoneTitle') : t('picAllSet'))}</h1>
         <p class="lead">${esc(n ? t('picDoneText', got, n) : t('picAllSetText'))}</p>
-        ${rows.length ? `<div class="card list">${rows.map(({ ex, pic }) => `<a class="row list-row" href="#/exercise/${encodeURIComponent(ex.id)}"><span class="thumb">${pic && pic.id ? `<img src="${esc(frameUrl(pic))}" alt="">` : ''}</span><span class="row-text"><span class="row-title">${esc(ex.name)}</span><span class="row-sub">${esc(pic && pic.id ? pic.name : t('picNoneShort'))}</span></span></a>`).join('')}</div>` : ''}
+        ${rows.length ? `<div class="card list">${rows.map(({ ex, pic }) => `<a class="row list-row" href="#/exercise/${encodeURIComponent(ex.id)}"><span class="thumb">${pic && pic.id ? picImg(frameUrl(pic)) : ''}</span><span class="row-text"><span class="row-title">${esc(ex.name)}</span><span class="row-sub">${esc(pic && pic.id ? pic.name : t('picNoneShort'))}</span></span></a>`).join('')}</div>` : ''}
         <a class="btn primary wide" href="#/exercises" data-action="finish">${esc(t('done'))}</a>`,
       bind(view) { view.querySelector('[data-action=finish]').addEventListener('click', () => { run.ids = null; }); },
       leave() { run.ids = null; },
@@ -143,13 +143,14 @@ export function machinePhotoBlock(m) {
 export function thumbOf(ex) {
   if (!picturesOn()) return '';
   const m = machineOf(ex);
-  return photoOf(m) || (hasPicture(ex) ? frameUrl(ex.picture, 0) : '');
+  const pic = pictureOf(ex);
+  return photoOf(m) || (pic ? frameUrl(pic, 0) : '');
 }
 
 export function openViewer(ex) {
   const m = machineOf(ex);
   const photo = photoOf(m);
-  const pic = hasPicture(ex);
+  const pic = pictureOf(ex);
   const views = [...(photo ? [['photo', t('viewMachine')]] : []), ...(pic ? [['pic', t('viewExercise')]] : [])];
   if (!views.length) return;
   let cur = views[0][0]; let frame = 0;
@@ -158,13 +159,14 @@ export function openViewer(ex) {
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-label', ex.name);
   const draw = () => {
-    const src = cur === 'photo' ? photo : frameUrl(ex.picture, frame);
+    const src = cur === 'photo' ? photo : frameUrl(pic, frame);
+    const alt = cur === 'photo' ? t('photoOf', m.number || m.name) : pic.name;
     el.innerHTML = `<div class="viewer-top">${views.length > 1 ? `<span class="viewer-seg">${views.map(([k, l]) => `<button type="button" data-v="${k}" class="${k === cur ? 'on' : ''}">${esc(l)}</button>`).join('')}</span>` : '<span></span>'}<button type="button" class="viewer-close" aria-label="${esc(t('close'))}">${icon('close', 24)}</button></div>
-      <img src="${esc(src)}" alt="${esc(cur === 'photo' ? t('photoOf', m.number || m.name) : ex.picture.name)}" class="${cur === 'pic' ? 'light' : ''}">
-      <p class="viewer-cap">${esc(cur === 'photo' ? [m.number, m.name].filter(Boolean).join(' · ') : `${ex.picture.name} · ${frame ? t('picEnd') : t('picStart')} · ${t('picTapFlip')}`)}</p>`;
+      ${picImg(src, `alt="${esc(alt)}" class="${cur === 'pic' && !isArt(pic) ? 'light' : ''}"`)}
+      <p class="viewer-cap">${esc(cur === 'photo' ? [m.number, m.name].filter(Boolean).join(' · ') : framesOf(pic) > 1 ? `${pic.name} · ${frame ? t('picEnd') : t('picStart')} · ${t('picTapFlip')}` : pic.name)}</p>`;
     el.querySelector('.viewer-close').onclick = () => el.remove();
     el.querySelectorAll('[data-v]').forEach((b) => { b.onclick = () => { cur = b.dataset.v; frame = 0; draw(); }; });
-    el.querySelector('img').onclick = () => { if (cur === 'pic' && (ex.picture.n || 1) > 1) { frame = 1 - frame; draw(); } };
+    el.querySelector('img').onclick = () => { if (cur === 'pic' && framesOf(pic) > 1) { frame = 1 - frame; draw(); } };
   };
   draw();
   document.body.appendChild(el);
