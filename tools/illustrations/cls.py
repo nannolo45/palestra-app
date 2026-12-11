@@ -131,7 +131,9 @@ RULES = [
     # core
     (r'cable crunch|rope crunch|cable seated crunch|ab crunch machine|cable reverse crunch|bosu ball cable crunch', 'cable_crunch', set()),
     (r'exercise ball crunch|weighted ball', 'ball_crunch', set()),
-    (r'exercise ball pull-in|suspended fallout|suspended reverse', 'ball_pull_in', set()),
+    (r'suspended fallout', 'rollout', set()),
+    (r'suspended reverse', 'plank', set()),
+    (r'exercise ball pull-in', 'ball_pull_in', set()),
     (r'rollout|ab roller|roller', 'rollout', set()),
     (r'hanging|knee hip raise|hanging pike', 'hanging_leg_raise', set()),
     (r'russian twist|cocoons|seated leg tucks', 'vsit_twist', set()),
