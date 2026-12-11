@@ -31,8 +31,9 @@ The full guide for using the app is in the app (Settings → Guide) and in the d
 | Path | What it is |
 |---|---|
 | `index.html`, `manifest.webmanifest`, `sw.js` | the page, the install manifest, the offline cache (`VERSION` in `sw.js`) |
-| `css/style.css` | the look: light app with a yellow accent, dark workout mode |
-| `fonts/` | Barlow and Barlow Condensed (SIL Open Font License, see `fonts/OFL.txt`), so the app works offline |
+| `css/style.css` | the structure and components, reading CSS variables |
+| `css/themes.css` | the four themes, light and dark, and the Tema page |
+| `fonts/` | Inter, Inter Tight, Manrope and Plus Jakarta Sans, Latin variable fonts (SIL Open Font License, see `fonts/OFL.txt`), so the app works offline. The themes that use them are in `css/themes.css` |
 | `js/store.js` | IndexedDB storage and per-record merging (newest `updatedAt` wins) |
 | `js/sync.js` | sync with `palestra-data` through the GitHub Contents API; sessions split by month; the data contract |
 | `js/model.js` | exercise types, cardio machines and measures, estimated lengths, the weekly automatic increase |
@@ -138,10 +139,13 @@ cd .. && python3 docs/guide/webp.py --desk /tmp/desk && python3 docs/guide/build
 
 Then bump the version: the guide pages are in the offline cache.
 
-## Light, dark or automatic
+## Themes, light, dark or automatic (v45)
 
-Impostazioni → Lingua e aspetto → Aspetto: *Automatico* (follows the device, the default), *Chiaro*, *Scuro*, kept on the
-device only in `localStorage` under `palestra-theme`. `index.html` sets the class `light` or `dark` on `<html>` before the
-first paint; `js/theme.js` (Everyday's) keeps it in step. Colours are CSS variables: light ("Pulito", shared with Everyday
-and Ricette) on `:root`, dark on `:root.dark`; there are no `prefers-color-scheme` media queries in the CSS. The workout
-screen is always dark.
+Impostazioni → Tema: four themes (`svizzero`, `grafite`, `salvia`, `sabbia`), each light and dark, plus *Chiaro o scuro*
+(*Automatico* follows the device, the default), accent colour, typeface, heading and number weights, density and the
+workout screen (like the theme, or always dark). All on this device only: the mode in `localStorage` under
+`palestra-theme` (the guide pages read it too), the rest under `palestra-look`. `index.html` applies the saved look before
+the first paint from `palestra-look`.pre: `data-theme` on `<html>`, the class `light` or `dark`, `dense` and `wo-dark`, and
+inline `--acc-user`, `--font-user`, `--w-title-user`, `--w-num-user`; `js/theme.js` keeps it in step. `css/style.css` holds the
+structure and reads CSS variables; `css/themes.css` sets them per theme and mode (`:root[data-theme=x].light`), including
+the workout palette `--d-*` and the dark cards' `--h-*`. There are no `prefers-color-scheme` media queries in the CSS.

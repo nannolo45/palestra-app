@@ -1,0 +1,195 @@
+/* Palestra's themes (v45): Svizzero, Grafite, Salvia, Sabbia, each light and dark.
+   <html> carries data-theme="…", light or dark, and optionally wo-dark (the workout always dark), dense (compact)
+   and inline --acc-user / --font-user / --w-title-user / --w-num-user from Impostazioni → Tema (js/theme.js).
+   Generated from the palettes in the v45 commit; edit here. */
+@font-face { font-family: 'Inter'; src: url(../fonts/Inter.woff2) format('woff2'); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: 'Inter Tight'; src: url(../fonts/InterTight.woff2) format('woff2'); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: 'Manrope'; src: url(../fonts/Manrope.woff2) format('woff2'); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: 'Plus Jakarta Sans'; src: url(../fonts/PlusJakartaSans.woff2) format('woff2'); font-weight: 100 900; font-display: swap; }
+
+/* the accent: the theme's, or the one picked in Tema; derived shades follow it */
+:root[data-theme] {
+  --yellow: var(--acc-user, var(--t-acc)); --on-yellow: var(--on-user, var(--t-on)); --switch-on: var(--yellow);
+  --yellow-soft: color-mix(in srgb, var(--yellow) 14%, var(--card)); --soft-ink: var(--ink);
+  --gold: color-mix(in srgb, var(--yellow) 62%, var(--ink)); --gold-2: color-mix(in srgb, var(--yellow) 50%, var(--ink));
+}
+:root[data-theme] { --h-acc: var(--acc-user, var(--t-hacc)); --h-on: var(--on-user, var(--t-hon)); }
+/* on the dark cards (Oggi's next workout, the active workout), an accent that shows on them */
+.hero, .today-hero, .plan-hero:not(.light), .resume-banner, .card.dark { --yellow: var(--h-acc); --on-yellow: var(--h-on); }
+.day-letter, .wd.on, .plan-hero.light .wd-chips i.on, .badge-active { color: var(--h-acc); }
+:root[data-theme].dark { --gold: var(--yellow); --gold-2: color-mix(in srgb, var(--yellow) 80%, #fff); }
+/* the workout always dark on a light theme: its own palette and, unless one was picked, the dark accent */
+:root.light.wo-dark body.mode-workout { --yellow: var(--acc-user, var(--wk-acc)); --on-yellow: var(--on-user, var(--wk-on)); color-scheme: dark; }
+
+/* ---- svizzero ---- */
+:root[data-theme=svizzero] { --font: var(--font-user, 'Inter'); --font-num: var(--font); --font-title: var(--font); --w-title: var(--w-title-user, 600); --w-num: var(--w-num-user, 300); --w-bold: 600; --ls-title: -0.02em; }
+:root[data-theme=svizzero].light {
+  color-scheme: light;
+  --bg: #f6f6f4; --card: #ffffff; --line: #e4e4e0; --line-soft: color-mix(in srgb, #e4e4e0 55%, #ffffff); --ink: #111111; --ink-2: #2e2e2e; --ink-3: color-mix(in srgb, #2e2e2e 80%, #686864); --muted: #686864; --faint: #9a9a96;
+  --chip: #efefec; --tile: #efefec; --hover: color-mix(in srgb, #111111 4%, #ffffff); --btn-line: color-mix(in srgb, #e4e4e0 85%, #111111); --line-strong: color-mix(in srgb, #e4e4e0 75%, #111111); --dash: color-mix(in srgb, #e4e4e0 55%, #111111); --tint: color-mix(in srgb, #111111 6%, transparent);
+  --t-acc: #111111; --t-on: #ffffff;
+  --t-hacc: #f4f4f2; --t-hon: #111111;
+  --hero-bg: #111111; --hero-line: #111111; --h-text: #f4f4f2; --h-soft: #c9c9c5; --h-btn: #3a3a3a;
+  --on-ink: #ffffff; --primary: #111111; --on-primary: #ffffff;
+  --bar: color-mix(in srgb, #ffffff 90%, transparent); --lift: 0 1px 2px rgba(20,20,20,.05);
+  --green: #2F7D4F; --green-soft: #E3F1E8; --green-ink: #1F5A37; --red: #B42318; --warn: #b5780c; --warn-bg: #FDECEA; --warn-ink: #7A1C14; --focus: #2563EB;
+  --d-bg: #ffffff; --d-card: #f4f4f2; --d-btn: #eaeae7; --d-line: #e2e2de; --d-text: #111111; --d-muted: #686864; --d-soft: #3a3a3a; --d-done: #9a9a96; --d-dash: #b3b3ae;
+}
+:root[data-theme=svizzero].dark {
+  color-scheme: dark;
+  --bg: #0b0b0b; --card: #161616; --line: #2a2a2a; --line-soft: color-mix(in srgb, #2a2a2a 55%, #161616); --ink: #f2f2f2; --ink-2: #d4d4d4; --ink-3: color-mix(in srgb, #d4d4d4 80%, #9a9a9a); --muted: #9a9a9a; --faint: #6e6e6e;
+  --chip: #232323; --tile: #232323; --hover: color-mix(in srgb, #f2f2f2 4%, #161616); --btn-line: color-mix(in srgb, #2a2a2a 85%, #f2f2f2); --line-strong: color-mix(in srgb, #2a2a2a 75%, #f2f2f2); --dash: color-mix(in srgb, #2a2a2a 55%, #f2f2f2); --tint: color-mix(in srgb, #f2f2f2 6%, transparent);
+  --t-acc: #f2f2f2; --t-on: #0b0b0b;
+  --t-hacc: #f2f2f2; --t-hon: #0b0b0b;
+  --hero-bg: #1c1c1c; --hero-line: #2a2a2a; --h-text: #f2f2f2; --h-soft: #c4c4c4; --h-btn: #3a3a3a;
+  --on-ink: #0b0b0b; --primary: #f2f2f2; --on-primary: #0b0b0b;
+  --bar: color-mix(in srgb, #161616 90%, transparent); --lift: none;
+  --green: #7CC28F; --green-soft: #1d3326; --green-ink: #9BD6AC; --red: #E5484D; --warn: #c98a12; --warn-bg: #3a1d1b; --warn-ink: #F4A7A0; --focus: #7DB3FF;
+  --d-bg: #0b0b0b; --d-card: #161616; --d-btn: #242424; --d-line: #2a2a2a; --d-text: #f2f2f2; --d-muted: #9a9a9a; --d-soft: #c8c8c8; --d-done: #6e6e6e; --d-dash: #4a4a4a;
+}
+:root[data-theme=svizzero].light.wo-dark { --d-bg: #0b0b0b; --d-card: #161616; --d-btn: #242424; --d-line: #2a2a2a; --d-text: #f2f2f2; --d-muted: #9a9a9a; --d-soft: #c8c8c8; --d-done: #6e6e6e; --d-dash: #4a4a4a; --wk-acc: #f2f2f2; --wk-on: #0b0b0b; }
+
+/* ---- grafite ---- */
+:root[data-theme=grafite] { --font: var(--font-user, 'Inter Tight'); --font-num: var(--font); --font-title: var(--font); --w-title: var(--w-title-user, 500); --w-num: var(--w-num-user, 300); --w-bold: 600; --ls-title: -0.02em; }
+:root[data-theme=grafite].light {
+  color-scheme: light;
+  --bg: #f2f2f0; --card: #ffffff; --line: #dedfdc; --line-soft: color-mix(in srgb, #dedfdc 55%, #ffffff); --ink: #17191b; --ink-2: #2f3235; --ink-3: color-mix(in srgb, #2f3235 80%, #61656a); --muted: #61656a; --faint: #959a9e;
+  --chip: #ebebe8; --tile: #ebebe8; --hover: color-mix(in srgb, #17191b 4%, #ffffff); --btn-line: color-mix(in srgb, #dedfdc 85%, #17191b); --line-strong: color-mix(in srgb, #dedfdc 75%, #17191b); --dash: color-mix(in srgb, #dedfdc 55%, #17191b); --tint: color-mix(in srgb, #17191b 6%, transparent);
+  --t-acc: #7d6a3e; --t-on: #ffffff;
+  --t-hacc: #d9c79a; --t-hon: #15130e;
+  --hero-bg: #17191b; --hero-line: #17191b; --h-text: #ececea; --h-soft: #b9bbbc; --h-btn: #3a3e42;
+  --on-ink: #ffffff; --primary: #17191b; --on-primary: #ffffff;
+  --bar: color-mix(in srgb, #ffffff 90%, transparent); --lift: 0 1px 2px rgba(20,20,20,.05);
+  --green: #2F7D4F; --green-soft: #E3F1E8; --green-ink: #1F5A37; --red: #B42318; --warn: #b5780c; --warn-bg: #FDECEA; --warn-ink: #7A1C14; --focus: #2563EB;
+  --d-bg: #f2f2f0; --d-card: #ffffff; --d-btn: #e6e6e3; --d-line: #dedfdc; --d-text: #17191b; --d-muted: #61656a; --d-soft: #3a3e42; --d-done: #c9b98f; --d-dash: #b4b7b9;
+}
+:root[data-theme=grafite].dark {
+  color-scheme: dark;
+  --bg: #0f1112; --card: #16181a; --line: #2a2d30; --line-soft: color-mix(in srgb, #2a2d30 55%, #16181a); --ink: #ececea; --ink-2: #c9cbcb; --ink-3: color-mix(in srgb, #c9cbcb 80%, #8b8f92); --muted: #8b8f92; --faint: #63676a;
+  --chip: #212427; --tile: #212427; --hover: color-mix(in srgb, #ececea 4%, #16181a); --btn-line: color-mix(in srgb, #2a2d30 85%, #ececea); --line-strong: color-mix(in srgb, #2a2d30 75%, #ececea); --dash: color-mix(in srgb, #2a2d30 55%, #ececea); --tint: color-mix(in srgb, #ececea 6%, transparent);
+  --t-acc: #d9c79a; --t-on: #15130e;
+  --t-hacc: #d9c79a; --t-hon: #15130e;
+  --hero-bg: #1c1f21; --hero-line: #2a2d30; --h-text: #ececea; --h-soft: #b9bbbc; --h-btn: #33373a;
+  --on-ink: #0f1112; --primary: #ececea; --on-primary: #0f1112;
+  --bar: color-mix(in srgb, #16181a 90%, transparent); --lift: none;
+  --green: #7CC28F; --green-soft: #1d3326; --green-ink: #9BD6AC; --red: #E5484D; --warn: #c98a12; --warn-bg: #3a1d1b; --warn-ink: #F4A7A0; --focus: #7DB3FF;
+  --d-bg: #0f1112; --d-card: #16181a; --d-btn: #212427; --d-line: #2a2d30; --d-text: #ececea; --d-muted: #8b8f92; --d-soft: #b9bbbc; --d-done: #6b6250; --d-dash: #3f4347;
+}
+:root[data-theme=grafite].light.wo-dark { --d-bg: #0f1112; --d-card: #16181a; --d-btn: #212427; --d-line: #2a2d30; --d-text: #ececea; --d-muted: #8b8f92; --d-soft: #b9bbbc; --d-done: #6b6250; --d-dash: #3f4347; --wk-acc: #d9c79a; --wk-on: #15130e; }
+
+/* ---- salvia ---- */
+:root[data-theme=salvia] { --font: var(--font-user, 'Manrope'); --font-num: var(--font); --font-title: var(--font); --w-title: var(--w-title-user, 600); --w-num: var(--w-num-user, 500); --w-bold: 650; --ls-title: -0.015em; }
+:root[data-theme=salvia].light {
+  color-scheme: light;
+  --bg: #eef1ec; --card: #ffffff; --line: #d6ded3; --line-soft: color-mix(in srgb, #d6ded3 55%, #ffffff); --ink: #1f2a22; --ink-2: #33413a; --ink-3: color-mix(in srgb, #33413a 80%, #5b695e); --muted: #5b695e; --faint: #8a978c;
+  --chip: #e4eae2; --tile: #e4eae2; --hover: color-mix(in srgb, #1f2a22 4%, #ffffff); --btn-line: color-mix(in srgb, #d6ded3 85%, #1f2a22); --line-strong: color-mix(in srgb, #d6ded3 75%, #1f2a22); --dash: color-mix(in srgb, #d6ded3 55%, #1f2a22); --tint: color-mix(in srgb, #1f2a22 6%, transparent);
+  --t-acc: #3d6a4e; --t-on: #ffffff;
+  --t-hacc: #8fc29f; --t-hon: #10261a;
+  --hero-bg: #1f2a22; --hero-line: #1f2a22; --h-text: #eef1ec; --h-soft: #c2ccc4; --h-btn: #3d4a41;
+  --on-ink: #ffffff; --primary: #1f2a22; --on-primary: #ffffff;
+  --bar: color-mix(in srgb, #ffffff 90%, transparent); --lift: 0 1px 2px rgba(20,20,20,.05);
+  --green: #2F7D4F; --green-soft: #E3F1E8; --green-ink: #1F5A37; --red: #B42318; --warn: #b5780c; --warn-bg: #FDECEA; --warn-ink: #7A1C14; --focus: #2563EB;
+  --d-bg: #eef1ec; --d-card: #ffffff; --d-btn: #e4eae2; --d-line: #d6ded3; --d-text: #1f2a22; --d-muted: #5b695e; --d-soft: #3f4c42; --d-done: #a9bfae; --d-dash: #b5c2b8;
+}
+:root[data-theme=salvia].dark {
+  color-scheme: dark;
+  --bg: #121814; --card: #1a221d; --line: #2c3830; --line-soft: color-mix(in srgb, #2c3830 55%, #1a221d); --ink: #e6ece7; --ink-2: #c8d1ca; --ink-3: color-mix(in srgb, #c8d1ca 80%, #93a197); --muted: #93a197; --faint: #66736a;
+  --chip: #222c25; --tile: #222c25; --hover: color-mix(in srgb, #e6ece7 4%, #1a221d); --btn-line: color-mix(in srgb, #2c3830 85%, #e6ece7); --line-strong: color-mix(in srgb, #2c3830 75%, #e6ece7); --dash: color-mix(in srgb, #2c3830 55%, #e6ece7); --tint: color-mix(in srgb, #e6ece7 6%, transparent);
+  --t-acc: #8fc29f; --t-on: #10261a;
+  --t-hacc: #8fc29f; --t-hon: #10261a;
+  --hero-bg: #202a24; --hero-line: #2c3830; --h-text: #e6ece7; --h-soft: #b7c2ba; --h-btn: #34423a;
+  --on-ink: #121814; --primary: #e6ece7; --on-primary: #121814;
+  --bar: color-mix(in srgb, #1a221d 90%, transparent); --lift: none;
+  --green: #7CC28F; --green-soft: #1d3326; --green-ink: #9BD6AC; --red: #E5484D; --warn: #c98a12; --warn-bg: #3a1d1b; --warn-ink: #F4A7A0; --focus: #7DB3FF;
+  --d-bg: #121814; --d-card: #1a221d; --d-btn: #25302a; --d-line: #2c3830; --d-text: #e6ece7; --d-muted: #93a197; --d-soft: #c2ccc4; --d-done: #4f6b58; --d-dash: #455249;
+}
+:root[data-theme=salvia].light.wo-dark { --d-bg: #121814; --d-card: #1a221d; --d-btn: #25302a; --d-line: #2c3830; --d-text: #e6ece7; --d-muted: #93a197; --d-soft: #c2ccc4; --d-done: #4f6b58; --d-dash: #455249; --wk-acc: #8fc29f; --wk-on: #10261a; }
+
+/* ---- sabbia ---- */
+:root[data-theme=sabbia] { --font: var(--font-user, 'Plus Jakarta Sans'); --font-num: var(--font); --font-title: var(--font); --w-title: var(--w-title-user, 600); --w-num: var(--w-num-user, 500); --w-bold: 650; --ls-title: -0.015em; }
+:root[data-theme=sabbia].light {
+  color-scheme: light;
+  --bg: #f3efe8; --card: #ffffff; --line: #e4ddd1; --line-soft: color-mix(in srgb, #e4ddd1 55%, #ffffff); --ink: #1d1b18; --ink-2: #36332e; --ink-3: color-mix(in srgb, #36332e 80%, #69635a); --muted: #69635a; --faint: #9a9388;
+  --chip: #efe9df; --tile: #efe9df; --hover: color-mix(in srgb, #1d1b18 4%, #ffffff); --btn-line: color-mix(in srgb, #e4ddd1 85%, #1d1b18); --line-strong: color-mix(in srgb, #e4ddd1 75%, #1d1b18); --dash: color-mix(in srgb, #e4ddd1 55%, #1d1b18); --tint: color-mix(in srgb, #1d1b18 6%, transparent);
+  --t-acc: #1d1b18; --t-on: #ffffff;
+  --t-hacc: #d9a514; --t-hon: #1d1b18;
+  --hero-bg: #1d1b18; --hero-line: #1d1b18; --h-text: #f3efe8; --h-soft: #cfc8bc; --h-btn: #3c3832;
+  --on-ink: #ffffff; --primary: #1d1b18; --on-primary: #ffffff;
+  --bar: color-mix(in srgb, #ffffff 90%, transparent); --lift: 0 1px 2px rgba(20,20,20,.05);
+  --green: #2F7D4F; --green-soft: #E3F1E8; --green-ink: #1F5A37; --red: #B42318; --warn: #b5780c; --warn-bg: #FDECEA; --warn-ink: #7A1C14; --focus: #2563EB;
+  --d-bg: #f3efe8; --d-card: #ffffff; --d-btn: #efe9df; --d-line: #e4ddd1; --d-text: #1d1b18; --d-muted: #69635a; --d-soft: #4b4740; --d-done: #d9a514; --d-dash: #c4bcae;
+}
+:root[data-theme=sabbia].dark {
+  color-scheme: dark;
+  --bg: #181613; --card: #211e1a; --line: #35302a; --line-soft: color-mix(in srgb, #35302a 55%, #211e1a); --ink: #f0ebe3; --ink-2: #d6d0c6; --ink-3: color-mix(in srgb, #d6d0c6 80%, #a39b8f); --muted: #a39b8f; --faint: #746d63;
+  --chip: #2a2621; --tile: #2a2621; --hover: color-mix(in srgb, #f0ebe3 4%, #211e1a); --btn-line: color-mix(in srgb, #35302a 85%, #f0ebe3); --line-strong: color-mix(in srgb, #35302a 75%, #f0ebe3); --dash: color-mix(in srgb, #35302a 55%, #f0ebe3); --tint: color-mix(in srgb, #f0ebe3 6%, transparent);
+  --t-acc: #f0ebe3; --t-on: #181613;
+  --t-hacc: #d9a514; --t-hon: #1d1b18;
+  --hero-bg: #2a2621; --hero-line: #35302a; --h-text: #f0ebe3; --h-soft: #cfc8bc; --h-btn: #463f37;
+  --on-ink: #181613; --primary: #f0ebe3; --on-primary: #181613;
+  --bar: color-mix(in srgb, #211e1a 90%, transparent); --lift: none;
+  --green: #7CC28F; --green-soft: #1d3326; --green-ink: #9BD6AC; --red: #E5484D; --warn: #c98a12; --warn-bg: #3a1d1b; --warn-ink: #F4A7A0; --focus: #7DB3FF;
+  --d-bg: #181613; --d-card: #211e1a; --d-btn: #2c2823; --d-line: #35302a; --d-text: #f0ebe3; --d-muted: #a39b8f; --d-soft: #cfc8bc; --d-done: #d9a514; --d-dash: #5a5248;
+}
+:root[data-theme=sabbia].light.wo-dark { --d-bg: #181613; --d-card: #211e1a; --d-btn: #2c2823; --d-line: #35302a; --d-text: #f0ebe3; --d-muted: #a39b8f; --d-soft: #cfc8bc; --d-done: #d9a514; --d-dash: #5a5248; --wk-acc: #f0ebe3; --wk-on: #181613; }
+
+/* ---- type, everywhere: calmer weights, tabular numbers ---- */
+body { font-feature-settings: 'cv11', 'ss01'; }
+b, strong { font-weight: var(--w-bold); }
+.w-ex, .w-title, .title, .page-head h1, .hero-title, .plan-hero-name, .plan-name { line-height: 1.1; text-wrap: balance; }
+.stepcard .stepper-value, .w-bigclock, .w-clock, .live-bar .t { font-variant-numeric: tabular-nums lining-nums; }
+.eyebrow, .section-title, .set-sub-h, .stepcard .stepper-label { font-weight: 500; letter-spacing: .08em; }
+.done-btn { font-size: 18px; letter-spacing: 0; }
+.btn.huge { font-weight: 600; }
+.ring-bg, .ring-fg { stroke-width: 8; }
+
+/* ---- the workout screen follows the theme: a light theme gets a light workout ---- */
+:root.light:not(.wo-dark) body.mode-workout { color-scheme: light; }
+.w-card { box-shadow: inset 0 0 0 1px var(--d-line); }
+:root.dark .w-card, :root.wo-dark body.mode-workout .w-card { box-shadow: none; }
+.stepcard .step-btn { border-radius: 12px; }
+
+/* ---- compact: Sabbia's default, or Densità → Compatta ---- */
+:root.dense .set-row { min-height: 52px; padding-top: 10px; padding-bottom: 10px; }
+:root.dense .list-row, :root.dense .card-row { min-height: 48px; padding-top: 8px; padding-bottom: 8px; }
+:root.dense .stack { gap: 6px; }
+:root.dense .page-head { padding-top: 20px; padding-bottom: 10px; }
+:root.dense .w-main { gap: 12px; padding-top: 14px; }
+:root.dense .w-card { padding: 12px 14px; }
+:root.dense .stepcard { padding: 10px 8px; }
+:root.dense .hero, :root.dense .today-hero, :root.dense .plan-hero { padding: 14px; gap: 8px; }
+
+/* ---- Impostazioni: the search, and the Tema page ---- */
+.set-search { margin: 4px 0 6px; }
+.set-search input::-webkit-search-cancel-button { cursor: pointer; }
+.set-none { padding: 14px 4px; }
+.set-row-link { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 500; }
+.th-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.th-card { position: relative; display: flex; flex-direction: column; gap: 3px; padding: 8px 8px 10px; border-radius: 16px; border: 1.5px solid var(--line); background: var(--card); cursor: pointer; min-width: 0; }
+.th-card.on { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+.th-card input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.th-card:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+.th-sw { display: flex; align-items: flex-end; height: 74px; border-radius: 10px; padding: 8px; margin-bottom: 4px; }
+.th-sw-card { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 6px; border-radius: 8px; padding: 8px 10px; }
+.th-sw-card i { font-style: normal; font-size: 18px; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.th-sw-card b { width: 26px; height: 10px; border-radius: 5px; flex: none; }
+.th-name { font-size: 16px; font-weight: 600; padding: 0 2px; }
+.th-card small { color: var(--muted); font-size: 12.5px; line-height: 1.3; padding: 0 2px; }
+.th-preview { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; background: var(--d-bg); box-shadow: inset 0 0 0 1px var(--d-line); }
+.th-preview .eyebrow { grid-column: 1 / -1; color: var(--d-muted); }
+.th-pv-ex { font-size: 22px; grid-column: 1; }
+.th-pv-set { grid-column: 1; color: var(--d-soft); font-size: 14px; }
+.th-pv-nums { grid-column: 2; grid-row: 2 / span 2; display: flex; align-items: baseline; gap: 4px; color: var(--d-text); }
+.th-pv-nums .stepper-value { width: auto; height: auto; font-size: 32px; line-height: 1; color: var(--d-text); }
+.th-pv-nums small { color: var(--d-muted); font-size: 13px; }
+.th-pv-done { grid-column: 1 / -1; margin-top: 8px; min-height: 48px; border-radius: 14px; pointer-events: none; }
+.seg.seg-wrap { grid-auto-flow: row; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); }
+.acc-row { display: flex; flex-wrap: wrap; gap: 6px 4px; }
+.acc-opt { position: relative; width: 58px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px 0; cursor: pointer; }
+.acc-opt input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.acc-dot { width: 34px; height: 34px; border-radius: 17px; border: 1px solid var(--line); }
+.acc-dot.theme { background: conic-gradient(var(--t-acc) 0 50%, var(--card) 50% 100%); }
+.acc-opt small { font-size: 11.5px; color: var(--muted); }
+.acc-opt input:checked + .acc-dot { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--ink); }
+.acc-opt input:checked ~ small { color: var(--ink); font-weight: 600; }
+.acc-opt:has(input:focus-visible) .acc-dot { outline: 3px solid var(--focus); outline-offset: 3px; }

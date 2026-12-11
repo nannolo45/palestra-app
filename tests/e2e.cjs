@@ -10,7 +10,7 @@ const SHOTS = path.join(__dirname, 'shots');
 fs.mkdirSync(SHOTS, { recursive: true });
 
 // ---- static server ----
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff': 'font/woff', '.webp': 'image/webp' };
+const TYPES = { '.woff2': 'font/woff2', '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff': 'font/woff', '.webp': 'image/webp' };
 function serve() {
   return new Promise((resolve) => {
     const srv = http.createServer((req, res) => {
@@ -1007,44 +1007,92 @@ function check(cond, msg) { if (cond) console.log(`  ok  ${msg}`); else { failur
   await page.click('[data-metric=volume]'); await page.waitForTimeout(150);
   for (const r of ['#/gym', '#/plans', '#/routines', `#/routine/${ids.r}`]) { await go(r); await overflowAt(`v26 ${r}`); }
 
-  console.log('Light, dark or automatic');
+  console.log('Tema: four themes, light, dark or automatic (v45)');
   const theme = () => page.evaluate(() => document.documentElement.className);
+  const themeName = () => page.evaluate(() => document.documentElement.dataset.theme);
   const bar = () => page.evaluate(() => [...document.querySelectorAll('meta[name=theme-color]')].map((m) => m.content).join());
+  const css = (sel, prop) => page.evaluate(([s, p]) => { const el = document.querySelector(s); return el ? getComputedStyle(el)[p] : null; }, [sel, prop]);
   await go('#/settings');
-  check((await page.textContent('.set-row[href="#/settings/look"] small')).includes('Automatico'), 'the Lingua e aspetto row says Automatico');
+  check((await page.textContent('.set-row[href="#/settings/theme"] small')).includes('Svizzero · Automatico'), 'the Tema row says Svizzero · Automatico');
+  check((await page.textContent('.set-row[href="#/settings/look"] b')).includes('Lingua e immagini'), 'Lingua e immagini, without the light / dark choice');
   await go('#/settings/look');
-  check(await page.isChecked('[name=theme][value=auto]'), 'Aspetto starts on Automatico');
+  check(!(await page.$('[name=theme]')) && !(await page.$('[name=mode]')), 'light / dark is no longer under Lingua e immagini');
   check(await page.isChecked('[name=pictures]'), 'Immagini: shown by default');
   await page.click('.toggle-row:has([name=pictures])');
   await go('#/settings');
   check((await page.textContent('.set-row[href="#/settings/look"] small')).includes('immagini nascoste'), 'the row says pictures are hidden');
   await go('#/settings/look');
   await page.click('.toggle-row:has([name=pictures])');
-  check((await theme()) === 'light' && (await bar()) === '#ffffff,#ffffff', 'a light device: light theme, white status bar');
+  await go('#/settings/theme');
+  check(await page.isChecked('[name=mode][value=auto]') && await page.isChecked('[name=theme][value=svizzero]'), 'Tema starts on Svizzero, Automatico');
+  check((await theme()).startsWith('light') && (await themeName()) === 'svizzero' && (await bar()) === '#f6f6f4,#f6f6f4', `a light device: Svizzero light, the status bar takes the page (${await bar()})`);
+  check((await css('body', 'fontFamily')).includes('Inter'), 'Svizzero is set in Inter');
+  check(!(await page.evaluate(() => [...document.styleSheets].some((x) => { try { return [...x.cssRules].some((r) => r.cssText.includes('Barlow')); } catch { return false; } }))), 'no Barlow left anywhere');
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.waitForTimeout(150);
-  check((await theme()) === 'dark' && (await bar()) === '#151a1b,#151a1b', 'Automatico follows the device to dark, status bar too');
-  await page.click('.theme-seg label:has([value=light])');
+  check((await theme()).startsWith('dark') && (await bar()) === '#0b0b0b,#0b0b0b', 'Automatico follows the device to dark, status bar too');
+  await page.click('.seg-opt:has([name=mode][value=light])');
   await page.waitForTimeout(150);
-  check((await theme()) === 'light', 'Chiaro stays light on a dark device');
-  await page.click('.theme-seg label:has([value=dark])');
+  check((await theme()).startsWith('light'), 'Chiaro stays light on a dark device');
+  await page.click('.seg-opt:has([name=mode][value=dark])');
   await page.emulateMedia({ colorScheme: 'light' });
   await page.waitForTimeout(150);
-  check((await theme()) === 'dark' && (await page.evaluate(() => getComputedStyle(document.body).backgroundColor)) === 'rgb(21, 26, 27)', 'Scuro stays dark on a light device');
+  check((await theme()).startsWith('dark') && (await css('body', 'backgroundColor')) === 'rgb(11, 11, 11)', 'Scuro stays dark on a light device');
   check((await page.evaluate(() => localStorage.getItem('palestra-theme'))) === 'dark', 'kept on this device under palestra-theme');
   await page.reload();
-  check((await theme()) === 'dark', 'the choice is there before the app loads');
+  check((await theme()).startsWith('dark'), 'the choice is there before the app loads');
   await page.waitForSelector('.title');
   await shot('dark-look');
   await go('#/today'); await page.waitForTimeout(150); await overflowAt('dark: Oggi'); await shot('dark-today');
   // a tapped link must not keep its hover colour on a phone
   const titleColour = await page.evaluate(() => { const a = document.querySelector('.today-hero .hero-title'); return a ? getComputedStyle(a).color : 'none'; });
-  check(titleColour === 'rgb(233, 238, 236)' || titleColour === 'none', `today's title is light text, not the accent (${titleColour})`);
-  await go('#/settings/look');
-  await page.click('.theme-seg label:has([value=auto])');
+  check(titleColour === 'rgb(242, 242, 242)' || titleColour === 'none', `today's title is light text, not the accent (${titleColour})`);
+  await go('#/settings/theme');
+  await page.click('.seg-opt:has([name=mode][value=auto])');
   await page.waitForTimeout(150);
+  const FONT = { svizzero: 'Inter', grafite: 'Inter Tight', salvia: 'Manrope', sabbia: 'Plus Jakarta Sans' };
+  for (const th of ['grafite', 'salvia', 'sabbia', 'svizzero']) {
+    await go('#/settings/theme');
+    await page.click(`.th-card:has([value=${th}])`);
+    await page.waitForTimeout(150);
+    check((await themeName()) === th && (await css("body", "fontFamily")).replace(/"/g, "").startsWith(FONT[th]), `${th}: the theme and its typeface (${await css('body', 'fontFamily')})`);
+    check((await page.evaluate(() => JSON.parse(localStorage.getItem('palestra-look')).pre.theme)) === th, `${th}: kept for the next start`);
+    check((await theme()).includes('dense') === (th === 'sabbia'), `${th}: ${th === 'sabbia' ? 'compact' : 'not compact'} by default`);
+    await shot(`theme-${th}`); await overflowAt(`Tema ${th}`);
+    await go('#/today'); await page.waitForTimeout(150); await overflowAt(`${th}: Oggi`); await shot(`theme-${th}-today`);
+  }
+  await go('#/settings/theme');
+  await page.click('.acc-opt:has([value=blu])'); await page.waitForTimeout(100);
+  check((await css('.th-pv-done', 'backgroundColor')) === 'rgb(47, 91, 211)', 'Colore d\'accento: blue on Fatto in the preview');
+  await page.click('.seg-opt:has([name=font][value=manrope])'); await page.waitForTimeout(100);
+  check((await css("body", "fontFamily")).replace(/"/g, "").startsWith("Manrope"), 'Carattere: Manrope over the theme\'s Inter');
+  await page.click('.seg-opt:has([name=num][value=strong])'); await page.waitForTimeout(100);
+  check((await css('.th-pv-nums .stepper-value', 'fontWeight')) === '600', 'Numeri: Decisi');
+  await page.click('.seg-opt:has([name=density][value=dense])'); await page.waitForTimeout(100);
+  check((await theme()).includes('dense'), 'Densità: Compatta');
+  await page.click('.seg-opt:has([name=workout][value=dark])'); await page.waitForTimeout(100);
+  check((await theme()).includes('wo-dark'), 'Schermo dell\'allenamento: Sempre scuro');
+  await page.reload(); await page.waitForSelector('.th-cards');
+  check((await css("body", "fontFamily")).replace(/"/g, "").startsWith("Manrope") && (await theme()).includes('wo-dark') && await page.isChecked('[name=accent][value=blu]'), 'the choices are there after a restart');
+  await shot('theme-choices');
+  await page.click('[data-action=reset-look]'); await page.waitForTimeout(150);
+  check((await themeName()) === 'svizzero' && !(await theme()).includes('wo-dark') && !(await page.evaluate(() => document.documentElement.style.cssText)), 'Ripristina il tema: back to Svizzero as it comes');
+
+  console.log('Search in Impostazioni (v45)');
   await go('#/settings');
-  check((await page.$$('.set-sub-h')).length === 3 && (await page.$$('.set-list .set-row')).length >= 10, 'Settings is three groups of rows');
+  await page.fill('[data-set-search]', 'suono');
+  check(Boolean(await page.$('[data-set-results] .set-row[href="#/settings/training"]')) && await page.isHidden('[data-set-groups]'), 'suono finds Allenamento, the groups hide');
+  await page.fill('[data-set-search]', 'scuro');
+  check(Boolean(await page.$('[data-set-results] .set-row[href="#/settings/theme"]')), 'scuro finds Tema');
+  await page.fill('[data-set-search]', 'accento');
+  check((await page.textContent('[data-set-results] .set-row >> nth=0')).includes('Colore d’accento'), 'accento finds the accent colour first');
+  await shot('settings-search');
+  await page.fill('[data-set-search]', 'xyzzy');
+  check((await page.textContent('[data-set-results]')).includes('Nessuna impostazione'), 'nothing found says so');
+  await page.fill('[data-set-search]', '');
+  check(await page.isVisible('[data-set-groups]') && await page.isHidden('[data-set-results]'), 'an empty search shows everything again');
+  await go('#/settings');
+  check((await page.$$('[data-set-groups] .set-sub-h')).length === 3 && (await page.$$('[data-set-groups] .set-list .set-row')).length >= 11, 'Settings is three groups of rows');
   await go('#/settings/data');
   check((await page.$$('.set-row')).length === 2 && (await page.textContent('.set-back')).includes('Impostazioni'), 'I tuoi dati is a list, with the way back');
   await page.click('.set-row[href="#/settings/data/backup"]');

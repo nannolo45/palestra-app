@@ -759,6 +759,38 @@ Object.assign(en, {
   startFailed: 'Palestra couldn\'t open. Your data is saved on the phone: try again.', retry: 'Try again',
 });
 
+// v45: Impostazioni → Tema (four themes and their choices) and the search in Impostazioni
+Object.assign(it, {
+  set_theme: 'Tema', themeIntro: 'Come appare Palestra su questo dispositivo. Ogni scelta si vede subito, anche nell’anteprima.',
+  th_svizzero: 'Svizzero', th_grafite: 'Grafite', th_salvia: 'Salvia', th_sabbia: 'Sabbia',
+  thd_svizzero: 'Bianco e nero, linee sottili', thd_grafite: 'Scuro, accento champagne', thd_salvia: 'Chiaro e calmo, verde salvia', thd_sabbia: 'Caldo, compatto, più cose a colpo d’occhio',
+  themeWord: 'Tema', modeTitle: 'Chiaro o scuro', accentTitle: 'Colore d’accento', accentHint: 'L’accento colora Fatto, i progressi e le scelte attive.',
+  ofTheme: 'Del tema', acc_giallo: 'Giallo', acc_blu: 'Blu', acc_verde: 'Verde', acc_terracotta: 'Terracotta', acc_viola: 'Viola', acc_rosso: 'Rosso',
+  fontTitle: 'Carattere', titlesW: 'Titoli', numsW: 'Numeri', w_light: 'Leggeri', w_medium: 'Medi', w_strong: 'Decisi',
+  densityTitle: 'Densità', dens_comfy: 'Comoda', dens_dense: 'Compatta', densityHint: 'Compatta mette più righe sullo schermo, con meno spazio intorno.',
+  workoutLook: 'Schermo dell’allenamento', wl_theme: 'Come il tema', wl_dark: 'Sempre scuro', workoutLookHint: 'Sempre scuro si legge meglio da lontano e abbaglia meno in palestra.',
+  previewTitle: 'Anteprima', previewEx: 'Panca piana', resetLook: 'Ripristina il tema', lookReset: 'Scelte del tema ripristinate',
+  set_langPics: 'Lingua e immagini', searchSettings: 'Cerca nelle impostazioni', noSettingFound: (q) => `Nessuna impostazione per «${q}»`,
+  themeSub: (th, m) => `${th} · ${m}`,
+  kw_theme: 'aspetto colore colori scuro chiaro notte font carattere grassetto accento densità compatto look stile', kw_training: 'suono campanella bip gong volume vibrazione schermo acceso conto alla rovescia pausa sveglia',
+  kw_increase: 'aumento progressione kg settimana', kw_body: 'peso altezza sesso livello corpo', kw_gym: 'palestra macchine zone unità', kw_github: 'sincronizza token repository connessione', kw_look: 'lingua italiano inglese immagini foto disegni', kw_data: 'backup esporta cancella dispositivo', kw_everyday: 'everyday contratto',
+});
+Object.assign(en, {
+  set_theme: 'Theme', themeIntro: 'How Palestra looks on this device. Every choice shows at once, in the preview too.',
+  th_svizzero: 'Swiss', th_grafite: 'Graphite', th_salvia: 'Sage', th_sabbia: 'Sand',
+  thd_svizzero: 'Black and white, thin lines', thd_grafite: 'Dark, champagne accent', thd_salvia: 'Light and calm, sage green', thd_sabbia: 'Warm, compact, more at a glance',
+  themeWord: 'Theme', modeTitle: 'Light or dark', accentTitle: 'Accent colour', accentHint: 'The accent colours Done, progress and the active choices.',
+  ofTheme: 'Theme’s', acc_giallo: 'Yellow', acc_blu: 'Blue', acc_verde: 'Green', acc_terracotta: 'Terracotta', acc_viola: 'Violet', acc_rosso: 'Red',
+  fontTitle: 'Typeface', titlesW: 'Headings', numsW: 'Numbers', w_light: 'Light', w_medium: 'Medium', w_strong: 'Bold',
+  densityTitle: 'Density', dens_comfy: 'Comfortable', dens_dense: 'Compact', densityHint: 'Compact fits more rows on the screen, with less space around them.',
+  workoutLook: 'Workout screen', wl_theme: 'Like the theme', wl_dark: 'Always dark', workoutLookHint: 'Always dark is easier to read from a distance and glares less at the gym.',
+  previewTitle: 'Preview', previewEx: 'Bench press', resetLook: 'Reset the theme', lookReset: 'Theme choices reset',
+  set_langPics: 'Language and pictures', searchSettings: 'Search settings', noSettingFound: (q) => `No setting for “${q}”`,
+  themeSub: (th, m) => `${th} · ${m}`,
+  kw_theme: 'appearance colour color colors dark light night font typeface bold accent density compact look style', kw_training: 'sound bell beep gong volume vibration screen on countdown pause alarm',
+  kw_increase: 'increase progression kg week', kw_body: 'weight height sex level body', kw_gym: 'gym machines zones units', kw_github: 'sync token repository connection', kw_look: 'language italian english pictures photos drawings', kw_data: 'backup export delete device', kw_everyday: 'everyday contract',
+});
+
 export const DICTS = { it, en };
 
 export function getLang() {

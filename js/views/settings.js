@@ -14,9 +14,9 @@ import { INCREASE_STEP, plannedAhead, suggestWeight } from '../model.js';
 import { activeInfo } from '../plans.js';
 
 // Shown at the bottom of Settings. Keep in step with VERSION in sw.js: changing sw.js is what makes phones update.
-import { themeChoice, applyTheme } from '../theme.js';
+import { themeChoice, applyTheme, lookChoice, setLook, resetLook, THEMES, ACCENTS, FONTS, THEME_FONT, isDark } from '../theme.js';
 
-export const APP_VERSION = 'v44';
+export const APP_VERSION = 'v45';
 const VERSION = APP_VERSION;
 
 function statusCard() {
@@ -45,6 +45,7 @@ export function settingsView(sub, sub2) {
   const planned = plannedAhead(pref('planned', []));
   const lang = LANGS[getLang()];
   const theme = t({ auto: 'themeAuto', light: 'themeLight', dark: 'themeDark' }[themeChoice()]);
+  const look = lookChoice();
   // one list, in groups; every row opens a page about one thing and says how it's set now
   const groups = [
     [t('grpConnections'), [
@@ -59,7 +60,8 @@ export function settingsView(sub, sub2) {
       ['gym', 'pin', t('set_gym'), [gyms().map(gymName).join(', '), 'kg, km/h'].join(' · ')],
     ]],
     [t('grpApp'), [
-      ['look', 'globe', t('set_langLook'), `${lang} · ${theme}${pref('pictures', true) === false ? ` · ${t('picHidden')}` : ''}`],
+      ['theme', 'half', t('set_theme'), t('themeSub', t(`th_${look.theme}`), theme)],
+      ['look', 'globe', t('set_langPics'), `${lang}${pref('pictures', true) === false ? ` · ${t('picHidden')}` : ''}`],
       ['#/import', 'arrowDown', t('importShort'), t('importSub')],
       ['data', 'download', t('set_data'), t('dataSub')],
       [guideHref(), 'book', t('set_guide'), t('guideSub')],
@@ -67,10 +69,12 @@ export function settingsView(sub, sub2) {
   ];
   const html = `<header class="bar">${backLink('#/today', t('tab_today'))}</header>
     <h1 class="title">${esc(t('settings'))}</h1>
-    ${statusCard()}
-    ${groups.map(([h, rows]) => `<div class="set-sub-h">${esc(h)}</div>${setList(rows)}`).join('')}
+    <label class="search set-search">${icon('search', 18)}<input type="search" data-set-search placeholder="${esc(t('searchSettings'))}" aria-label="${esc(t('searchSettings'))}" autocomplete="off" enterkeyhint="search"></label>
+    <div data-set-results hidden></div>
+    <div data-set-groups>${statusCard()}
+    ${groups.map(([h, rows]) => `<div class="set-sub-h">${esc(h)}</div>${setList(rows)}`).join('')}</div>
     <p class="version">Palestra ${VERSION}</p>`;
-  return { html, bind: bindStatus };
+  return { html, bind: (view) => { bindStatus(view); bindSearch(view); } };
 }
 
 /** Rows that each open a page: icon, title, the current state, chevron. A key is a page here, or a full address. */
@@ -94,7 +98,130 @@ function page(title, body, bind = () => {}, intro = '', { ic = '', back = ['#/se
   };
 }
 
+// ---- v45: search in Impostazioni. Every page, and the things inside it, by name and by a few other words ----
+const fold = (x) => String(x).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+function searchIndex() {
+  // [address, icon, page title, words on that page (i18n keys or text), more words to find it by]
+  const pages = [
+    ['theme', 'half', t('set_theme'), ['modeTitle', 'accentTitle', 'fontTitle', 'titlesW', 'numsW', 'densityTitle', 'workoutLook', ...THEMES.map((x) => `th_${x}`)], t('kw_theme')],
+    ['training', 'timer', t('set_training'), ['restBetweenSets', 'restBetweenExercises', 'beforeStart', 'alarmTitle', 'volume', 'tickLast3', 'alarmAgain', 'vibrateAtEnd', 'keepScreenOn', 'pausesTitle'], t('kw_training')],
+    ['increase', 'trend', t('set_increase'), ['when', 'howMuchPerType'], t('kw_increase')],
+    ['body', 'user', t('set_body'), ['bodyKg', 'bodyCm', 'bodySex', 'bodyLevel'], t('kw_body')],
+    ['gym', 'pin', t('set_gym'), ['gymName', 'units', 'zonesAndMachines'], t('kw_gym')],
+    ['github', 'link', t('set_github'), ['ghUser', 'ghRepo', 'ghBranch', 'ghToken', 'testConnection', 'disconnect'], t('kw_github')],
+    ['everyday', 'calcheck', t('set_everyday'), ['contract', 'plannedByEveryday'], t('kw_everyday')],
+    ['look', 'globe', t('set_langPics'), ['set_lang', 'picSetting', 'picSettingLabel'], t('kw_look')],
+    ['data', 'download', t('set_data'), ['set_backup', 'downloadBackup', 'thisDevice', 'wipeDevice'], t('kw_data')],
+    ['#/plans', 'calendar', t('plansTitle'), [], ''],
+    ['#/import', 'arrowDown', t('importShort'), [], t('importSub')],
+    [guideHref(), 'book', t('set_guide'), [], t('guideSub')],
+  ];
+  const rows = [];
+  for (const [k, ic, title, items, more] of pages) {
+    const words = items.map((x) => { const v = t(x); return typeof v === 'string' ? v : ''; }).filter(Boolean);
+    rows.push({ k, ic, title, sub: words.slice(0, 4).join(' · '), hay: fold([title, ...words, more].join(' ')), page: true });
+    for (const w of words) rows.push({ k, ic, title: w, sub: title, hay: fold(`${w} ${title}`) });
+  }
+  return rows;
+}
+
+function bindSearch(view) {
+  const input = view.querySelector('[data-set-search]');
+  const out = view.querySelector('[data-set-results]');
+  const groups = view.querySelector('[data-set-groups]');
+  if (!input) return;
+  let index = null;
+  input.addEventListener('input', () => {
+    const q = fold(input.value.trim());
+    groups.hidden = Boolean(q); out.hidden = !q;
+    if (!q) { out.innerHTML = ''; return; }
+    index ||= searchIndex();
+    const words = q.split(/\s+/);
+    const seen = new Set();
+    const hits = index.filter((r) => words.every((w) => r.hay.includes(w)))
+      // a page whose own name matches first, then things whose name starts with the query
+      .sort((a, b) => (fold(b.title).startsWith(q) - fold(a.title).startsWith(q)) || (b.page - a.page))
+      .filter((r) => { const id = `${r.k}|${r.title}`; if (seen.has(id)) return false; seen.add(id); return true; })
+      .slice(0, 12);
+    out.innerHTML = hits.length ? setList(hits.map((r) => [r.k, r.ic, r.title, r.sub])) : `<p class="muted set-none">${esc(t('noSettingFound', input.value.trim()))}</p>`;
+  });
+}
+
+// ---- v45: Impostazioni → Tema ----
+/** The colours of each theme for its card: [page, card, ink, accent], light and dark (the same as css/themes.css). */
+const SWATCH = {
+  svizzero: { light: ['#f6f6f4', '#ffffff', '#111111', '#111111'], dark: ['#0b0b0b', '#161616', '#f2f2f2', '#f2f2f2'] },
+  grafite: { light: ['#f2f2f0', '#ffffff', '#17191b', '#7d6a3e'], dark: ['#0f1112', '#16181a', '#ececea', '#d9c79a'] },
+  salvia: { light: ['#eef1ec', '#ffffff', '#1f2a22', '#3d6a4e'], dark: ['#121814', '#1a221d', '#e6ece7', '#8fc29f'] },
+  sabbia: { light: ['#f3efe8', '#ffffff', '#1d1b18', '#d9a514'], dark: ['#181613', '#211e1a', '#f0ebe3', '#d9a514'] },
+};
+
+function themePage() {
+  const l = lookChoice();
+  const mode = isDark() ? 'dark' : 'light';
+  const radios = (name, value, opts, cls = '') => `<div class="seg ${cls}" role="radiogroup" aria-label="${esc(name)}">${opts.map(([v, lab, style = '']) => `<label class="seg-opt"><input type="radio" name="${esc(name)}" value="${esc(v)}" ${v === value ? 'checked' : ''}><span${style ? ` style="${style}"` : ''}>${esc(lab)}</span></label>`).join('')}</div>`;
+  const cards = THEMES.map((th) => {
+    const [bg, card, ink, acc] = SWATCH[th][mode];
+    const font = FONTS[THEME_FONT[th]];
+    return `<label class="th-card${l.theme === th ? ' on' : ''}"><input type="radio" name="theme" value="${th}" ${l.theme === th ? 'checked' : ''}>
+      <span class="th-sw" style="background:${bg};color:${ink};font-family:${font}" aria-hidden="true"><span class="th-sw-card" style="background:${card}"><i style="font-weight:${th === 'grafite' || th === 'svizzero' ? 300 : 500}">8 × 60</i><b style="background:${acc}"></b></span></span>
+      <span class="th-name" style="font-family:${font}">${esc(t(`th_${th}`))}</span><small>${esc(t(`thd_${th}`))}</small></label>`;
+  }).join('');
+  const acc = [['', t('ofTheme')], ...Object.keys(ACCENTS).map((k) => [k, t(`acc_${k}`)])];
+  const preview = `<div class="th-preview w-card" aria-hidden="true"><span class="eyebrow">${esc(t('previewTitle'))}</span>
+      <b class="w-ex th-pv-ex">${esc(t('previewEx'))}</b><span class="th-pv-set">${esc(t('setNofM', 2, 4))}</span>
+      <span class="th-pv-nums"><span class="stepper-value">8</span><small>×</small><span class="stepper-value">60</span><small>kg</small></span>
+      <span class="btn yellow th-pv-done">${icon('check', 18)}${esc(t('doneSet'))}</span></div>`;
+  const body = `<form class="stack form th-form" data-form="theme">
+    <div class="th-cards" role="radiogroup" aria-label="${esc(t('themeWord'))}">${cards}</div>
+    ${preview}
+    <div class="field-head">${esc(t('modeTitle'))}</div>
+    ${radios('mode', themeChoice(), [['auto', t('themeAuto')], ['light', t('themeLight')], ['dark', t('themeDark')]])}
+    <p class="muted small">${esc(t('themeHint'))}</p>
+    <div class="field-head">${esc(t('accentTitle'))}</div>
+    <div class="acc-row" role="radiogroup" aria-label="${esc(t('accentTitle'))}">${acc.map(([k, lab]) => `<label class="acc-opt" title="${esc(lab)}"><input type="radio" name="accent" value="${k}" ${l.accent === k ? 'checked' : ''}><span class="acc-dot${k ? '' : ' theme'}" style="${k ? `background:${ACCENTS[k][0]}` : ''}"></span><small>${esc(lab)}</small></label>`).join('')}</div>
+    <p class="muted small">${esc(t('accentHint'))}</p>
+    <div class="field-head">${esc(t('fontTitle'))}</div>
+    ${radios('font', l.font, [['', t('ofTheme')], ...Object.entries(FONTS).map(([k, f]) => [k, f.replace(/'/g, ''), `font-family:${f}`])], 'seg-wrap')}
+    <div class="field-head">${esc(t('titlesW'))}</div>
+    ${radios('title', l.title, [['', t('ofTheme')], ['light', t('w_light')], ['medium', t('w_medium')], ['strong', t('w_strong')]])}
+    <div class="field-head">${esc(t('numsW'))}</div>
+    ${radios('num', l.num, [['', t('ofTheme')], ['light', t('w_light')], ['medium', t('w_medium')], ['strong', t('w_strong')]])}
+    <div class="field-head">${esc(t('densityTitle'))}</div>
+    ${radios('density', l.density, [['', t('ofTheme')], ['comfy', t('dens_comfy')], ['dense', t('dens_dense')]])}
+    <p class="muted small">${esc(t('densityHint'))}</p>
+    <div class="field-head">${esc(t('workoutLook'))}</div>
+    ${radios('workout', l.workout, [['theme', t('wl_theme')], ['dark', t('wl_dark')]])}
+    <p class="muted small">${esc(t('workoutLookHint'))}</p>
+    <button type="button" class="btn wide" data-action="reset-look">${esc(t('resetLook'))}</button>
+  </form>`;
+  return page(t('set_theme'), body, (view) => {
+    const form = view.querySelector('[data-form=theme]');
+    const val = (n) => form.querySelector(`[name=${n}]:checked`)?.value ?? '';
+    const paintCards = () => {
+      const m = isDark() ? 'dark' : 'light';
+      form.querySelectorAll('.th-card').forEach((c) => {
+        const th = c.querySelector('input').value; const [bg, card, ink, acc] = SWATCH[th][m];
+        c.classList.toggle('on', c.querySelector('input').checked);
+        const sw = c.querySelector('.th-sw'); sw.style.background = bg; sw.style.color = ink;
+        c.querySelector('.th-sw-card').style.background = card; c.querySelector('.th-sw-card b').style.background = acc;
+      });
+    };
+    form.addEventListener('change', (e) => {
+      if (e.target.name === 'mode') applyTheme(e.target.value);
+      else setLook({ theme: val('theme'), accent: val('accent'), font: val('font'), title: val('title'), num: val('num'), density: val('density'), workout: val('workout') || 'theme' });
+      paintCards();
+    });
+    view.querySelector('[data-action=reset-look]').addEventListener('click', () => {
+      resetLook();
+      window.dispatchEvent(new CustomEvent('palestra:render'));
+      toast(t('lookReset'));
+    });
+  }, t('themeIntro'), { ic: 'half' });
+}
+
 const SUB = {
+  theme: themePage,
   github() {
     const s = state.settings;
     const body = `<form class="stack form" data-form="gh" autocomplete="off">
@@ -253,25 +380,16 @@ const SUB = {
     return page(t('set_everyday'), body, () => {}, t('everydayIntro'));
   },
 
-  /** Lingua e aspetto: the language, and Automatico / Chiaro / Scuro (kept on this device only). */
+  /** Lingua e immagini: the language and the pictures (light / dark moved to Tema in v45). */
   look() {
-    const cur = themeChoice();
-    const opts = [['auto', t('themeAuto')], ['light', t('themeLight')], ['dark', t('themeDark')]];
     const body = `<form class="stack form" data-form="look">
       ${segmented({ name: 'lang', value: getLang(), options: Object.entries(LANGS), label: t('set_lang') })}
-      <div class="field-head">${esc(t('appearance'))}</div>
-      <div class="seg theme-seg" role="radiogroup" aria-label="${esc(t('appearance'))}">${opts.map(([v, l]) => `<label class="${cur === v ? 'on' : ''}"><input type="radio" name="theme" value="${v}" ${cur === v ? 'checked' : ''}><span>${esc(l)}</span></label>`).join('')}</div>
-      <p class="muted small">${esc(t('themeHint'))}</p>
-      <p class="muted small">${esc(t('workoutAlwaysDark'))}</p>
       <div class="field-head">${esc(t('picSetting'))}</div>
       <div class="card">${toggle({ name: 'pictures', checked: pref('pictures', true) !== false, label: t('picSettingLabel'), hint: t('picSettingHint') })}</div>
+      <a class="set-row-link" href="#/settings/theme">${icon('half', 18)}${esc(t('set_theme'))}</a>
     </form>`;
-    return page(t('set_langLook'), body, (view) => {
+    return page(t('set_langPics'), body, (view) => {
       view.querySelectorAll('[name=lang]').forEach((x) => x.addEventListener('change', () => saveSettings({ lang: x.value })));
-      view.querySelectorAll('[name=theme]').forEach((x) => x.addEventListener('change', () => {
-        applyTheme(x.value);
-        view.querySelectorAll('.theme-seg label').forEach((l) => l.classList.toggle('on', l.querySelector('input').checked));
-      }));
       view.querySelector('[name=pictures]').addEventListener('change', (e) => setPref('pictures', e.target.checked));
     }, '', { ic: 'globe' });
   },
