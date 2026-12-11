@@ -1,0 +1,80 @@
+name: Illustrations
+# Renders the exercise illustrations (tools/illustrations) in 20 parallel jobs and pushes them to a branch:
+# art-preview (small, quick, to check the poses) or art-final (packed for the app: img/ex/ and js/art.js).
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: preview or final
+        default: preview
+      ids:
+        description: all, or exercise ids separated by commas
+        default: all
+permissions:
+  contents: write
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: tools/illustrations/README.md
+      - name: Libraries
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libxxf86vm1 libxfixes3 libxi6 libxkbcommon0 libsm6 libgl1 libegl1 > /dev/null
+          pip install -q bpy==5.3.1 scikit-image pillow numpy
+          curl -sSfL -o /tmp/exercises.json https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/dist/exercises.json
+      - name: Render
+        env:
+          FEDB_JSON: /tmp/exercises.json
+        run: python tools/illustrations/build2.py "${{ inputs.mode }}" "${{ inputs.ids == 'all' && format('shard:{0}/20', matrix.shard) || format('ids:{0}@{1}/20', inputs.ids, matrix.shard) }}" out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r-${{ matrix.shard }}
+          path: out
+          if-no-files-found: ignore
+          retention-days: 3
+  publish:
+    needs: render
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Push to art-${{ inputs.mode }}
+        env:
+          MODE: ${{ inputs.mode }}
+          IDS: ${{ inputs.ids }}
+        run: |
+          pip install -q pillow numpy
+          ls out | head; echo "$(ls out | grep -vc _acc) renders"
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          W=/tmp/w
+          if git fetch -q origin "art-$MODE"; then
+            git worktree add -q --detach "$W" FETCH_HEAD
+          else
+            git worktree add -q --detach "$W" HEAD
+            (cd "$W" && git checkout -q --orphan fresh && git rm -rqf .)
+          fi
+          cd "$W"
+          if [ "$MODE" = final ]; then
+            python "$GITHUB_WORKSPACE/tools/illustrations/pack.py" "$GITHUB_WORKSPACE/out" .
+            git add img js
+          else
+            mkdir -p preview && cp "$GITHUB_WORKSPACE"/out/*.png preview/ && git add preview
+          fi
+          git commit -qm "Illustrations ($MODE, $IDS) from ${GITHUB_SHA::7}" && git push -q origin "HEAD:refs/heads/art-$MODE"
