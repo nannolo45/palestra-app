@@ -42,6 +42,7 @@ jobs:
           name: palestra-apk
           path: apk/out/palestra.apk
       - name: Release
+        if: github.ref == 'refs/heads/main' # a build of another branch is only checked, not released
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

@@ -24,7 +24,7 @@ npx cap add android
 pkgdir=android/app/src/main/java/io/github/nannolo45/palestra
 mkdir -p "$pkgdir"
 find android/app/src/main/java -name MainActivity.java -delete
-cp native/MainActivity.java "$pkgdir/MainActivity.java"
+cp native/*.java "$pkgdir/"
 
 python3 - "$version" <<'PY'
 import re, sys
@@ -38,9 +38,32 @@ share = '''
                 <data android:mimeType="text/plain" />
             </intent-filter>
 '''
-s = s.replace('<category android:name="android.intent.category.LAUNCHER" />\n            </intent-filter>\n',
-              '<category android:name="android.intent.category.LAUNCHER" />\n            </intent-filter>\n' + share, 1)
-assert 'intent.action.SEND' in s, 'share intent not added'
+# the launcher entry moves from MainActivity to one <activity-alias> per theme (the icon follows Tema, see
+# native/AppIconPlugin.java); only Svizzero's, the default theme, is on at install
+launcher = re.search(r'\n\s*<intent-filter>\s*<action android:name="android.intent.action.MAIN" />\s*'
+                     r'<category android:name="android.intent.category.LAUNCHER" />\s*</intent-filter>\n', s)
+assert launcher, 'launcher intent-filter not found'
+s = s[:launcher.start()] + '\n' + share + s[launcher.end():]
+aliases = ''.join(f'''
+        <activity-alias
+            android:name=".Icon{t.capitalize()}"
+            android:targetActivity=".MainActivity"
+            android:label="@string/app_name"
+            android:icon="@mipmap/ic_launcher_{t}"
+            android:roundIcon="@mipmap/ic_launcher_{t}"
+            android:enabled="{'true' if t == 'svizzero' else 'false'}"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+''' for t in ['svizzero', 'grafite', 'salvia', 'sabbia'])
+k = s.index('</activity>') + len('</activity>')
+s = s[:k] + '\n' + aliases + s[k:]
+s = s.replace('android:icon="@mipmap/ic_launcher"', 'android:icon="@mipmap/ic_launcher_svizzero"')
+s = s.replace('android:roundIcon="@mipmap/ic_launcher_round"', 'android:roundIcon="@mipmap/ic_launcher_svizzero"')
+assert 'intent.action.SEND' in s and s.count('category.LAUNCHER') == 4, 'manifest not patched'
 open(m, 'w').write(s)
 g = 'android/app/build.gradle'
 s = open(g).read()
@@ -53,6 +76,8 @@ PY
 npx capacitor-assets generate --android \
   --iconBackgroundColor '#FFD23F' --iconBackgroundColorDark '#FFD23F' \
   --splashBackgroundColor '#151a1b' --splashBackgroundColorDark '#151a1b'
+# the theme launcher icons (vector drawables, one per theme; native/res)
+cp -r native/res/. android/app/src/main/res/
 npx cap sync android
 
 [ -z "${PALESTRA_NO_GRADLE:-}" ] || { echo "Android project ready in apk/android (no Gradle build)"; exit 0; }

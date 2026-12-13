@@ -3,7 +3,7 @@
 // the mode in localStorage "palestra-theme" (the guide pages read it too), the rest in "palestra-look".
 // index.html applies the saved look before the first paint from "palestra-look".pre, which applyLook() keeps up to date.
 // The colours and type of each theme are in css/themes.css.
-import { nativeBars } from './native.js';
+import { nativeBars, nativeIcon } from './native.js';
 
 export const MODES = ['auto', 'light', 'dark'];
 export const THEMES = ['svizzero', 'grafite', 'salvia', 'sabbia'];
@@ -32,6 +32,7 @@ try {
   look = clean(JSON.parse(localStorage.getItem(LOOK) || '{}'));
 } catch { /* no storage */ }
 let workout = false;
+let iconTheme = ''; // the theme last sent to the Android app's launcher icon
 
 function clean(x = {}) {
   const pick = (v, ok) => (ok.includes(v) ? v : '');
@@ -83,6 +84,7 @@ export function applyTheme(m = themeChoice(), patch = null) {
   const bar = (workout ? css.getPropertyValue('--d-bg') : css.getPropertyValue('--bg')).trim() || (dark ? '#0b0b0b' : '#ffffff');
   document.querySelectorAll('meta[name=theme-color]').forEach((x) => x.setAttribute('content', bar));
   nativeBars(screenDark());
+  if (look.theme !== iconTheme) { iconTheme = look.theme; nativeIcon(look.theme); }
 }
 
 /** Change only the look (Impostazioni → Tema). */

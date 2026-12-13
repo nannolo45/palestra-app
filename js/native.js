@@ -48,3 +48,8 @@ export async function newerApk(current) {
 export function nativeBars(dark) {
   try { Promise.resolve(plugin('SystemBars')?.setStyle?.({ style: dark ? 'DARK' : 'LIGHT' })).catch(() => {}); } catch { /* older app */ }
 }
+
+/** v49: the launcher icon follows the theme (svizzero, grafite, salvia, sabbia). The app switches it once it's off screen. */
+export function nativeIcon(theme) {
+  try { Promise.resolve(plugin('AppIcon')?.setIcon?.({ theme })).catch(() => {}); } catch { /* older app */ }
+}

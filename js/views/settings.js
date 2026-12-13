@@ -15,8 +15,9 @@ import { activeInfo } from '../plans.js';
 
 // Shown at the bottom of Settings. Keep in step with VERSION in sw.js: changing sw.js is what makes phones update.
 import { themeChoice, applyTheme, lookChoice, setLook, resetLook, THEMES, ACCENTS, FONTS, THEME_FONT, isDark } from '../theme.js';
+import { isNative } from '../native.js';
 
-export const APP_VERSION = 'v48';
+export const APP_VERSION = 'v49';
 const VERSION = APP_VERSION;
 
 function statusCard() {
@@ -174,6 +175,7 @@ function themePage() {
       <span class="btn yellow th-pv-done">${icon('check', 18)}${esc(t('doneSet'))}</span></div>`;
   const body = `<form class="stack form th-form" data-form="theme">
     <div class="th-cards" role="radiogroup" aria-label="${esc(t('themeWord'))}">${cards}</div>
+    ${isNative() ? `<p class="muted small">${esc(t('iconHint'))}</p>` : ''}
     ${preview}
     <div class="field-head">${esc(t('modeTitle'))}</div>
     ${radios('mode', themeChoice(), [['auto', t('themeAuto')], ['light', t('themeLight')], ['dark', t('themeDark')]])}

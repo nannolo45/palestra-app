@@ -7,12 +7,21 @@ import android.webkit.WebView;
 import com.getcapacitor.BridgeActivity;
 
 // Palestra's Android app. Everything is the web app (in assets/public); this only adds "share to Palestra":
-// text shared from another app (a scheda from WhatsApp, notes…) opens in Importa, as the web app's ?text= does.
+// text shared from another app (a scheda from WhatsApp, notes…) opens in Importa, as the web app's ?text= does;
+// and the launcher icon that follows the theme (AppIconPlugin).
 public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        registerPlugin(AppIconPlugin.class);
         super.onCreate(savedInstanceState);
         takeShared(getIntent());
+    }
+
+    @Override
+    public void onStop() {
+        super.onStop();
+        // the icon of a theme changed in Tema: switched once the app is off screen
+        if (!isChangingConfigurations()) AppIconPlugin.apply(this);
     }
 
     @Override
