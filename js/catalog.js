@@ -1,7 +1,7 @@
 // The exercise catalogue (v27): free-exercise-db (the same as the pictures, public domain), about 750 exercises
 // without the stretches, with Italian names for the usual ones (catalog-it.js). Each one already knows its muscle,
 // equipment and pictures; adding it makes it one of yours (exercises[].catalogId).
-import { loadIndex, hasArt } from './pictures.js';
+import { loadIndex, hasArt, addArtNames } from './pictures.js';
 import { IT_NAMES } from './catalog-it.js';
 import { regionOfMuscle } from './body.js';
 
@@ -62,6 +62,8 @@ const EXTRA = [
   ['x_landmine_press', 'Landmine press', 'Landmine press', 'shoulders', 'weights', 'barbell'],
   ['x_dead_bug', 'Dead bug', 'Dead bug', 'abdominals', 'bodyweight', null],
 ];
+// v47: so an exercise of yours with one of these names gets its illustration
+addArtNames(EXTRA.flatMap(([id, it, en]) => [[id, en], [id, it]]));
 const extraEntries = () => EXTRA.map(([id, it, en, m, type, equipment]) => {
   const muscle = MUSCLE[m] || m;
   return { id, en, it, muscle, region: regionOfMuscle(muscle) || 'unsorted', type, ...(equipment ? { equipment } : {}), n: 0, rank: 0, words: fold(`${it} ${en}`) };

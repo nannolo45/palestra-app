@@ -230,7 +230,8 @@ function check(cond, msg) { if (cond) console.log(`  ok  ${msg}`); else { failur
   check((await page.$$('.list-row')).length === 3, 'the ✕ takes the filter off');
 
   console.log('Pictures');
-  check(Boolean(await page.$('.pic-prompt')), 'Esercizi offers to match pictures');
+  // v47: exercises typed in by hand find their illustration by name (Leg press, Tapis roulant, Plank), so nothing to match
+  check(!(await page.$('.pic-prompt')), 'v47: typed-in exercises get their illustration, nothing to match');
   await page.click('.list-row:has-text("Leg press")');
   await page.waitForSelector('[data-action=pick-picture]');
   await page.click('[data-action=pick-picture]');
@@ -257,19 +258,11 @@ function check(cond, msg) { if (cond) console.log(`  ok  ${msg}`); else { failur
     check((await page.getAttribute('.machine-photo img', 'src')).startsWith('data:image/jpeg'), 'the machine photo is kept, shrunk to a JPEG');
   } else check(false, 'no local picture to use as a photo: run the sparse checkout of free-exercise-db into /tmp/fedb');
   await shot('p2-exercise-picture', { fullPage: true });
-  // the rest one after another
+  // v47: with every exercise illustrated, Abbina le immagini has nothing to show
   await go('#/pictures');
-  await page.waitForSelector('.pic-cand');
-  check((await page.textContent('.pic-progress small')).includes('1 di 2'), 'two exercises still without a picture');
-  await shot('p3-match');
-  await page.click('[data-action=use]');
-  await page.waitForSelector('.pic-cand');
-  await page.click('[data-action=none]');
-  await page.waitForSelector('.lead');
-  check((await page.textContent('.lead')).includes('1 esercizi su 2'), `summary (${await page.textContent('.lead')})`);
-  await page.click('[data-action=finish]');
-  await page.waitForSelector('.list-row');
-  check(!(await page.$('.pic-prompt')), 'nothing left to match');
+  await page.waitForTimeout(300);
+  check(!(await page.$('#view .pic-progress')) && Boolean(await page.$('#view .lead')), `v47: no exercise left to match (${await page.textContent('#view').then((x) => x.trim().slice(0, 80))})`);
+  await go('#/exercises');
 
   console.log('Routine');
   await go('#/routines');
@@ -306,7 +299,8 @@ function check(cond, msg) { if (cond) console.log(`  ok  ${msg}`); else { failur
   await go('#/routines');
   await page.click('.lib-row');
   await shot('08-routine', { fullPage: true });
-  check((await page.$$('.card-row .thumb')).length === 2, `small pictures in the scheda (${(await page.$$('.card-row .thumb')).length})`);
+  // v47: every exercise has a picture now (Tapis roulant and Plank by their names), and a row without one gets a stand-in
+  check((await page.$$('.card-row .thumb:not(.ph)')).length === 3, `small pictures in the scheda (${(await page.$$('.card-row .thumb:not(.ph)')).length})`);
   const firstEx = await page.textContent('.stack .card-row .row-title');
   check(firstEx === 'Tapis roulant', 'reordered: treadmill first');
 
@@ -1374,7 +1368,7 @@ function check(cond, msg) { if (cond) console.log(`  ok  ${msg}`); else { failur
     await page.goto(`${base}#/routine/${id}`); await page.waitForSelector('[data-action=share-routine]'); }
   for (const [w, h] of [[360, 640], [412, 915]]) {
     await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(100);
-    const r = await page.evaluate(() => { const row = [...document.querySelectorAll('.card-row.static')].find((x) => x.textContent.includes('Affondi')); const a = row.querySelector('.row-title').getBoundingClientRect(); const b = row.querySelector('.row-end b').getBoundingClientRect(); return { overlap: Math.round(a.right - b.left), wide: document.documentElement.scrollWidth - innerWidth }; });
+    const r = await page.evaluate(() => { const row = [...document.querySelectorAll('.card-row.static')].find((x) => x.textContent.includes('Affondi')); const a = row.querySelector('.row-title').getBoundingClientRect(); const b = row.querySelector('.row-end b').getBoundingClientRect(); return { overlap: Math.round(Math.min(Math.min(a.right, b.right) - Math.max(a.left, b.left), Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top))), wide: document.documentElement.scrollWidth - innerWidth }; });
     check(r.overlap <= 0 && r.wide <= 0, `v36: a long name and its sets don't overlap at ${w}px (${JSON.stringify(r)})`);
   }
   await page.setViewportSize({ width: 390, height: 844 });

@@ -649,8 +649,11 @@ function machineCard(ex) {
   const p = placeOf(ex);
   const th = thumbOf(ex);
   if (!m && !p && !th) return '';
-  return `<div class="w-card machine">${m || p ? `<span class="w-mnum">${esc(m?.number || '·')}</span><div><b>${esc(p?.name || m?.name || '')}</b><small>${esc(m?.settings || (m && p ? m.name : ''))}</small></div>` : '<div></div>'}
-    ${th ? `<button type="button" class="w-thumb" data-action="viewer" aria-label="${esc(t('viewPicture'))}">${picImg(th)}</button>` : ''}</div>`;
+  const pic = th ? `<button type="button" class="w-thumb" data-action="viewer" aria-label="${esc(t('viewPicture'))}">${picImg(th)}</button>` : '';
+  // v47: only the picture (no machine, no zone): the picture alone, in the middle, not pushed right in an empty card
+  if (!m && !p) return `<div class="w-card machine pic-only">${pic}</div>`;
+  return `<div class="w-card machine"><span class="w-mnum">${esc(m?.number || '·')}</span><div><b>${esc(p?.name || m?.name || '')}</b><small>${esc(m?.settings || (m && p ? m.name : ''))}</small></div>
+    ${pic}</div>`;
 }
 
 function prevSummary(ex, s) {
@@ -773,7 +776,12 @@ function cardioBody(step, ex) {
         <span class="w-bigclock" data-live="cardio-left">${left >= 0 ? clock(left) : `+${clock(-left)}`}</span>
         <div class="w-bar" aria-hidden="true"><span data-live="cardio-bar" style="width:${Math.min(100, (sec / (dur * 60)) * 100).toFixed(1)}%"></span></div>
       </div>
-      <div class="w-grid2">${ms.filter((m) => m.key !== 'duration').map((m) => `<div class="w-card stepcard">${stepper({ name: `t_${m.key}`, value: step.plan.targets[m.key] ?? 0, step: m.step, min: 0, unit: m.unit, label: measureLabel(m), big: true })}</div>`).join('')}</div>
+      <div class="w-grid2">${(() => {
+        const shown = ms.filter((m) => m.key !== 'duration');
+        // v47: a card with a unit (rpm) and one without (Livello): an empty unit line keeps their − / + on the same line
+        const anyUnit = shown.some((m) => m.unit);
+        return shown.map((m) => `<div class="w-card stepcard">${stepper({ name: `t_${m.key}`, value: step.plan.targets[m.key] ?? 0, step: m.step, min: 0, unit: m.unit || (anyUnit ? '\u00a0' : ''), label: measureLabel(m), big: true })}</div>`).join('');
+      })()}</div>
       ${thumbOf(ex) ? machineCard(ex) : ''}
       ${active.trial ? '' : `<label class="w-card w-field"><span>${esc(t('distanceFromDisplay'))} <small>${esc(t('optionalOne'))}</small></span><input name="distance" inputmode="decimal" placeholder="— km" autocomplete="off"></label>`}
       ${ex.notes ? `<button type="button" class="w-note clamp" data-action="note">${icon('pencil', 18)}<p>${esc(ex.notes)}</p></button>` : ''}

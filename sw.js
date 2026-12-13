@@ -1,6 +1,6 @@
 // Offline support, as in Ricette. Each app version is cached as a whole; a new version is downloaded in the
 // background and takes over when the user taps "Aggiorna" (or the next time the app starts with no workout open).
-const VERSION = 'palestra-v46'; // keep in step with APP_VERSION in js/views/settings.js
+const VERSION = 'palestra-v47'; // keep in step with APP_VERSION in js/views/settings.js
 // Exercise drawings from free-exercise-db, and (v46) our own illustrations in img/ex/, are kept in a cache of their
 // own that survives app updates: each one is downloaded the first time it is shown.
 const PICTURES = 'palestra-pictures';

@@ -1500,3 +1500,58 @@ html.native .kit-gh { top: calc(var(--sticky-top, 0px) + var(--sb)); }
 .pic-frame.art-frame { background: var(--chip); }
 .pic-frame .art { height: 280px; }
 .viewer .art { flex: 1; min-height: 0; margin: 14px 0; }
+
+/* ---- v47: consistent rows, nothing on top of anything ---- */
+/* the scheda's exercises: one grid, so number, picture, name and numbers sit in the same columns on every row.
+   On a phone the numbers go under the name (side by side they squeezed it and ran over it: "Alzate laterali"). */
+[data-rv-list] { container-type: inline-size; }
+.card-row.static { display: grid; grid-template-columns: 26px 52px minmax(0, 1fr) 32px; grid-template-areas: "num pic text grip" "num pic end grip"; column-gap: 12px; row-gap: 6px; align-items: center; padding: 12px 0 12px 14px; isolation: isolate; }
+.card-row.static:not(:has(.thumb)) { grid-template-columns: 26px minmax(0, 1fr) 32px; grid-template-areas: "num text grip" "num end grip"; }
+.card-row.static > .num-dot { grid-area: num; }
+.card-row.static > .thumb { grid-area: pic; width: 52px; height: 52px; }
+.card-row.static > .row-text { grid-area: text; align-self: end; }
+.card-row.static > .row-end { grid-area: end; align-self: start; max-width: none; min-width: 0; display: flex; flex-flow: row wrap; align-items: baseline; gap: 2px 10px; text-align: left; }
+.card-row.static > .row-end b { flex: 1 0 100%; overflow-wrap: anywhere; }
+.card-row.static > .row-grip { grid-area: grip; width: 32px; margin: -12px 0; align-self: stretch; }
+.card-row.static .row-title { overflow-wrap: anywhere; line-height: 1.25; }
+@container (min-width: 520px) {
+  .card-row.static { grid-template-columns: 26px 52px minmax(0, 1fr) minmax(0, max-content) 32px; grid-template-areas: "num pic text end grip"; }
+  .card-row.static:not(:has(.thumb)) { grid-template-columns: 26px minmax(0, 1fr) minmax(0, max-content) 32px; grid-template-areas: "num text end grip"; }
+  .card-row.static > .row-text, .card-row.static > .row-end { align-self: center; }
+  .card-row.static > .row-end { flex-flow: column nowrap; align-items: flex-end; text-align: right; max-width: 260px; }
+  .card-row.static > .row-end b { flex: none; }
+}
+/* the stand-in when an exercise has no picture: same size, quiet */
+.thumb.ph { display: inline-flex; align-items: center; justify-content: center; background: var(--chip); color: var(--faint); cursor: default; border-color: transparent; }
+/* the Inizia bar sits over the list, pictures included (they had z-index 1 and came out on top of it) */
+.sticky-cta { z-index: 5; }
+.rv-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.rv-actions .btn.wide { margin-top: 0; }
+/* the workout: a picture with no machine or zone stands alone in the middle; the picture keeps the size of its frame
+   (a max-height on the img left the accent layer, which fills the frame, lower than the figure) */
+.w-card.machine.pic-only { justify-content: center; padding: 10px; }
+.w-card.machine.pic-only .w-thumb { margin: 0; width: 120px; height: 96px; }
+.w-screen.fit .w-thumb img { max-height: none; }
+.w-screen.fit .w-thumb { width: clamp(48px, 7.4dvh, 64px); height: clamp(48px, 7.4dvh, 64px); }
+.w-screen.fit .w-card.machine.pic-only .w-thumb { width: clamp(96px, 16dvh, 140px); height: clamp(64px, 10dvh, 96px); }
+/* two buttons side by side at the bottom (Pausa | Fine, +15 s | Inizia ora): the same height and corners */
+.w-foot .row2 > .btn, .w-foot.row2 > .btn { height: auto; min-height: 64px; border-radius: 18px; }
+.w-screen.fit .w-foot .row2 > .btn, .w-screen.fit .w-foot.row2 > .btn { min-height: clamp(50px, 7.4dvh, 64px); }
+/* the arrows to the exercise before / after: a tab on the screen's edge, so they read as part of the edge and not
+   as an icon that slipped out of the page */
+.w-edge, .w-screen.fit .w-edge { top: calc(50% - 32px); bottom: auto; height: 64px; width: 22px; background: var(--d-card); color: var(--d-soft); opacity: 1; }
+.w-edge.l, .w-screen.fit .w-edge.l { left: 0; border-radius: 0 12px 12px 0; }
+.w-edge.r, .w-screen.fit .w-edge.r { right: 0; left: auto; border-radius: 12px 0 0 12px; }
+/* buttons stacked under each other keep the same 10px between them (Ordina per percorso sat on Aggiungi esercizio) */
+.btn.wide + .two, .btn.wide + .two-actions, .btn.wide + .btn.wide, .two + .two, .two-actions + .btn.wide { margin-top: 10px; }
+.two-actions > .btn { white-space: nowrap; flex: 1 1 auto; }
+.rest-foot .w-card.next .next-row { margin-top: 4px; }
+/* Oggi on a phone: the active workout card had no space above it, glued to the week's last scheda */
+@media (max-width: 959px) { .cols > .col-side > .plan-hero:first-child { margin-top: 22px; } }
+/* the exercise list: every tag the same width (M, MAN, CAV…), so the names start on the same line */
+.list-row.compact .extag { width: 46px; min-width: 46px; padding: 0 4px; overflow: hidden; }
+.row .extag { width: 46px; }
+/* the catalogue: a row without a picture keeps the picture's column (the coloured dot sat where the picture goes) */
+.cat-row .cat-dot { width: 44px; height: 44px; margin: 0; border-radius: 10px; box-shadow: inset 0 0 0 16px var(--chip); flex-shrink: 0; }
+/* a cardio on a short phone: no room for the picture card under the measures (more exercises have a picture since v47) */
+@media (max-height: 700px) { .w-screen.fit .cardio .w-card.machine { display: none; } }

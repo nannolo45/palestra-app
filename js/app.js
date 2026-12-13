@@ -22,6 +22,7 @@ import { refreshActiveWeek } from './plans.js';
 import { applyTheme, setWorkoutMode } from './theme.js';
 import { loadPhotos } from './photos.js';
 import { picturesView } from './views/pictures.js';
+import { loadIndex, indexReady } from './pictures.js';
 import { esc } from './ui/format.js';
 import { toast } from './ui/dialogs.js';
 import { icon } from './ui/icons.js';
@@ -250,6 +251,8 @@ async function init() {
   await tryStep('week', refreshActiveWeek);
   render();
   tryStep('estimates', refreshEstimates);
+  // v47: the picture index, so exercises typed in by hand find their illustration (pictures.js artFor)
+  if (!indexReady()) loadIndex().then(() => renderIfSafe()).catch(() => {});
   registerSW();
   checkApk();
   if (isConfigured()) syncSoon();

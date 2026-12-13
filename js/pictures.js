@@ -5,11 +5,13 @@
 // Exercises have Italian (or the person's own) names, so suggestions translate the usual Italian gym words first.
 
 import { ART } from './art.js';
+import { IT_NAMES } from './catalog-it.js';
 
 let index = null;
 let loading = null;
 
 function useIndex(j) {
+  byName = null; guessed.clear();
   index = { base: j.base, items: j.items.map(([id, name, equipment, category, muscle, n]) => ({ id, name, equipment, category, muscle, n, words: words(name) })) };
   return index;
 }
@@ -43,7 +45,49 @@ export function pictureOf(ex) {
   if (!ex) return null;
   if (ex.picture && ex.picture.id) return ex.picture;
   if (ex.picture && ex.picture.none) return null;
-  return ex.catalogId && ART.has(ex.catalogId) ? { lib: 'fedb', id: ex.catalogId, name: ex.name, n: 1 } : null;
+  if (ex.catalogId && ART.has(ex.catalogId)) return { lib: 'fedb', id: ex.catalogId, name: ex.name, n: 1 };
+  // v47: an exercise of yours that isn't linked to the catalogue (imported, typed in): the illustration of the
+  // catalogue entry with the same name, otherwise the closest one once the index is there
+  const id = artFor(ex);
+  return id ? { lib: 'fedb', id, name: ex.name, n: 1, auto: true } : null;
+}
+
+// ---- v47: illustrations for exercises not linked to the catalogue ----
+const fold = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+let byName = null;
+const extraNames = [];
+/** Names (Italian and English) of the entries that have an illustration but aren't in the index (catalog.js adds them). */
+export function addArtNames(pairs) { for (const p of pairs) extraNames.push(p); byName = null; }
+function nameMap() {
+  if (byName) return byName;
+  byName = new Map();
+  for (const id of ART) byName.set(fold(id.replace(/_/g, ' ')), id);
+  if (index) for (const it of index.items) if (ART.has(it.id)) byName.set(fold(it.name), it.id);
+  for (const [id, name] of extraNames) if (ART.has(id)) byName.set(fold(name), id);
+  for (const [id, it] of Object.entries(IT_NAMES)) if (ART.has(id)) byName.set(fold(it), id);
+  return byName;
+}
+const guessed = new Map();
+/** The illustration for an exercise by its name: the same name in the catalogue, or (index loaded) the best match. */
+export function artFor(ex) {
+  const key = `${ex.type || ''}|${ex.equipment || ''}|${fold(ex.name)}`;
+  if (!fold(ex.name)) return null;
+  if (guessed.has(key)) return guessed.get(key);
+  let id = nameMap().get(fold(ex.name)) || null;
+  if (!id && index) {
+    const q = translate(ex.name);
+    const qw = words(q).filter((w) => !/^\d+$/.test(w));
+    let best = null; let bs = 0;
+    for (const it of index.items) {
+      if (!ART.has(it.id)) continue;
+      const sc = score(it, q, ex);
+      // every word of the name has to be in the entry's, so a guess is never a different exercise
+      if (sc > bs && qw.length && qw.every((w) => it.words.includes(w))) { bs = sc; best = it; }
+    }
+    id = best ? best.id : null;
+  }
+  if (id || index) guessed.set(key, id); // without the index, try again once it's loaded
+  return id;
 }
 export const hasPicture = (ex) => Boolean(pictureOf(ex));
 const attr = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
@@ -72,6 +116,9 @@ const PHRASES = [
   ['alzate laterali', 'side lateral raise'], ['alzate frontali', 'front raise'], ['lento avanti', 'shoulder press'], ['lento dietro', 'behind the neck press'],
   ['lat machine', 'wide grip lat pulldown'], ['pulley basso', 'seated cable rows'], ['pulley', 'seated cable rows'], ['rematore con bilanciere', 'bent over barbell row'], ['rematore', 'row'],
   ['tapis roulant', 'treadmill'], ['ellittica', 'elliptical trainer'], ['cyclette', 'bicycling stationary'], ['bike', 'bicycling stationary'], ['vogatore', 'rowing stationary'], ['stepper', 'stairmaster'], ['rower', 'rowing stationary'], ['rowing machine', 'rowing stationary'], ['cross trainer', 'elliptical trainer'], ['exercise bike', 'bicycling stationary'], ['stationary bike', 'bicycling stationary'],
+  // v47
+  ['pec deck', 'butterfly'], ['hip abductor', 'thigh abductor'], ['hip adductor', 'thigh adductor'], ['abductor', 'thigh abductor'], ['adductor', 'thigh adductor'],
+  ['rear delt machine', 'reverse machine flyes'], ['reverse pec deck', 'reverse machine flyes'], ['pressa', 'leg press'], ['seduto', 'seated'], ['seduta', 'seated'], ['in piedi', 'standing'],
   ['iperestensioni', 'hyperextensions back extensions'], ['ponte glutei', 'glute bridge'], ['trazioni', 'pullups'], ['piegamenti', 'pushups'], ['polpacci', 'calf raise'],
   ['french press', 'skullcrusher'], ['push down', 'triceps pushdown'], ['pushdown', 'triceps pushdown'], ['croci', 'flyes'], ['affondi', 'lunges'], ['addominali', 'crunch'], ['scrollate', 'shrug'],
   ['panca', 'bench press'], ['spalle', 'shoulder'], ['petto', 'chest'], ['schiena', 'back'], ['gambe', 'leg'], ['tricipiti', 'triceps'], ['bicipiti', 'biceps'], ['spinte', 'press'], ['in salita', 'incline'], ['inclinata', 'incline'], ['manubri', 'dumbbell'], ['manubrio', 'dumbbell'], ['bilanciere', 'barbell'], ['cavi', 'cable'], ['cavo', 'cable'], ['macchina', 'machine'],

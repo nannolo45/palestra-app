@@ -147,6 +147,15 @@ export function thumbOf(ex) {
   return photoOf(m) || (pic ? frameUrl(pic, 0) : '');
 }
 
+/** v47: the thumbnail as a button that opens the viewer, or (pictures on, none found) a quiet stand-in of the same size,
+ *  so every row of a list keeps the same columns. */
+export function thumbHtml(ex, attrs = '') {
+  if (!picturesOn()) return '';
+  const th = thumbOf(ex);
+  if (!th) return `<span class="thumb ph" aria-hidden="true">${icon(ex.type === 'cardio' ? 'timer' : 'dumbbell', 20)}</span>`;
+  return `<button type="button" class="thumb" ${attrs} aria-label="${esc(t('viewPicture'))}">${picImg(th, 'alt="" loading="lazy"')}</button>`;
+}
+
 export function openViewer(ex) {
   const m = machineOf(ex);
   const photo = photoOf(m);
