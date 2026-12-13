@@ -1539,9 +1539,12 @@ html.native .kit-gh { top: calc(var(--sticky-top, 0px) + var(--sb)); }
 .w-screen.fit .w-foot .row2 > .btn, .w-screen.fit .w-foot.row2 > .btn { min-height: clamp(50px, 7.4dvh, 64px); }
 /* the arrows to the exercise before / after: a tab on the screen's edge, so they read as part of the edge and not
    as an icon that slipped out of the page */
-.w-edge, .w-screen.fit .w-edge { top: calc(50% - 32px); bottom: auto; height: 64px; width: 22px; background: var(--d-card); color: var(--d-soft); opacity: 1; }
-.w-edge.l, .w-screen.fit .w-edge.l { left: 0; border-radius: 0 12px 12px 0; }
-.w-edge.r, .w-screen.fit .w-edge.r { right: 0; left: auto; border-radius: 12px 0 0 12px; }
+.w-edge, .w-screen.fit .w-edge { top: calc(50% - 56px); bottom: auto; height: 112px; width: 36px; background: var(--d-card); color: var(--d-soft); opacity: 1; }
+.w-edge.l, .w-screen.fit .w-edge.l { left: 0; border-radius: 0 14px 14px 0; }
+.w-edge.r, .w-screen.fit .w-edge.r { right: 0; left: auto; border-radius: 14px 0 0 14px; }
+/* v48: bigger arrows that reach further in (easier for a thumb); the page's gutter grows to match, the same on both sides */
+.w-edge svg { width: 26px; height: 26px; }
+.w-screen.fit .w-main, .w-screen.fit .w-foot { padding-left: 24px; padding-right: 24px; }
 /* buttons stacked under each other keep the same 10px between them (Ordina per percorso sat on Aggiungi esercizio) */
 .btn.wide + .two, .btn.wide + .two-actions, .btn.wide + .btn.wide, .two + .two, .two-actions + .btn.wide { margin-top: 10px; }
 .two-actions > .btn { white-space: nowrap; flex: 1 1 auto; }

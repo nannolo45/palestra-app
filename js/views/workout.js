@@ -671,8 +671,8 @@ function prevSummary(ex, s) {
  * page keeps a gutter for them (v35), so they never sit on a note or a card.
  */
 function edges(n, at) {
-  return `<button type="button" class="w-edge l" data-peek="-1" aria-label="${esc(t('peekPrev'))}" ${at <= 0 ? 'hidden' : ''}>${icon('back', 20)}</button>
-    <button type="button" class="w-edge r" data-peek="1" aria-label="${esc(t('peekNext'))}" ${at >= n - 1 ? 'hidden' : ''}>${icon('chevron', 20)}</button>`;
+  return `<button type="button" class="w-edge l" data-peek="-1" aria-label="${esc(t('peekPrev'))}" ${at <= 0 ? 'hidden' : ''}>${icon('back', 26)}</button>
+    <button type="button" class="w-edge r" data-peek="1" aria-label="${esc(t('peekNext'))}" ${at >= n - 1 ? 'hidden' : ''}>${icon('chevron', 26)}</button>`;
 }
 
 function bindPeek(view, exIndexes, pos) {
