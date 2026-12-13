@@ -17,7 +17,7 @@ import { activeInfo } from '../plans.js';
 import { themeChoice, applyTheme, lookChoice, setLook, resetLook, THEMES, ACCENTS, FONTS, THEME_FONT, isDark } from '../theme.js';
 import { isNative } from '../native.js';
 
-export const APP_VERSION = 'v49';
+export const APP_VERSION = 'v50';
 const VERSION = APP_VERSION;
 
 function statusCard() {

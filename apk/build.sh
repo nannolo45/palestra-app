@@ -38,32 +38,37 @@ share = '''
                 <data android:mimeType="text/plain" />
             </intent-filter>
 '''
-# the launcher entry moves from MainActivity to one <activity-alias> per theme (the icon follows Tema, see
-# native/AppIconPlugin.java); only Svizzero's, the default theme, is on at install
+# the launcher entry moves from MainActivity to one <activity-alias> per theme and accent, .IconSalvia,
+# .IconSalviaRosso… (the icon follows Tema; icons.py, native/AppIconPlugin.java); only Svizzero's, the default
+# look, is on at install
 launcher = re.search(r'\n\s*<intent-filter>\s*<action android:name="android.intent.action.MAIN" />\s*'
                      r'<category android:name="android.intent.category.LAUNCHER" />\s*</intent-filter>\n', s)
 assert launcher, 'launcher intent-filter not found'
 s = s[:launcher.start()] + '\n' + share + s[launcher.end():]
+import glob, os
+names = sorted(os.path.basename(f)[len('ic_launcher_'):-4] for f in glob.glob('native/res/mipmap-anydpi-v26/ic_launcher_*.xml'))
+assert 'svizzero' in names and len(names) == 28, f'run apk/icons.py ({len(names)} icons)'
+alias = lambda n: 'Icon' + ''.join(w.capitalize() for w in n.split('_'))
 aliases = ''.join(f'''
         <activity-alias
-            android:name=".Icon{t.capitalize()}"
+            android:name=".{alias(n)}"
             android:targetActivity=".MainActivity"
             android:label="@string/app_name"
-            android:icon="@mipmap/ic_launcher_{t}"
-            android:roundIcon="@mipmap/ic_launcher_{t}"
-            android:enabled="{'true' if t == 'svizzero' else 'false'}"
+            android:icon="@mipmap/ic_launcher_{n}"
+            android:roundIcon="@mipmap/ic_launcher_{n}"
+            android:enabled="{'true' if n == 'svizzero' else 'false'}"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-''' for t in ['svizzero', 'grafite', 'salvia', 'sabbia'])
+''' for n in names)
 k = s.index('</activity>') + len('</activity>')
 s = s[:k] + '\n' + aliases + s[k:]
 s = s.replace('android:icon="@mipmap/ic_launcher"', 'android:icon="@mipmap/ic_launcher_svizzero"')
 s = s.replace('android:roundIcon="@mipmap/ic_launcher_round"', 'android:roundIcon="@mipmap/ic_launcher_svizzero"')
-assert 'intent.action.SEND' in s and s.count('category.LAUNCHER') == 4, 'manifest not patched'
+assert 'intent.action.SEND' in s and s.count('category.LAUNCHER') == len(names), 'manifest not patched'
 open(m, 'w').write(s)
 g = 'android/app/build.gradle'
 s = open(g).read()

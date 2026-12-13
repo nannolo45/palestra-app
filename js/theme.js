@@ -32,7 +32,7 @@ try {
   look = clean(JSON.parse(localStorage.getItem(LOOK) || '{}'));
 } catch { /* no storage */ }
 let workout = false;
-let iconTheme = ''; // the theme last sent to the Android app's launcher icon
+let iconLook = ''; // the theme and accent last sent to the Android app's launcher icon
 
 function clean(x = {}) {
   const pick = (v, ok) => (ok.includes(v) ? v : '');
@@ -84,7 +84,7 @@ export function applyTheme(m = themeChoice(), patch = null) {
   const bar = (workout ? css.getPropertyValue('--d-bg') : css.getPropertyValue('--bg')).trim() || (dark ? '#0b0b0b' : '#ffffff');
   document.querySelectorAll('meta[name=theme-color]').forEach((x) => x.setAttribute('content', bar));
   nativeBars(screenDark());
-  if (look.theme !== iconTheme) { iconTheme = look.theme; nativeIcon(look.theme); }
+  if (`${look.theme}/${look.accent}` !== iconLook) { iconLook = `${look.theme}/${look.accent}`; nativeIcon(look.theme, look.accent); }
 }
 
 /** Change only the look (Impostazioni → Tema). */

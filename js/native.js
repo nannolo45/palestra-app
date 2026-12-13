@@ -49,7 +49,8 @@ export function nativeBars(dark) {
   try { Promise.resolve(plugin('SystemBars')?.setStyle?.({ style: dark ? 'DARK' : 'LIGHT' })).catch(() => {}); } catch { /* older app */ }
 }
 
-/** v49: the launcher icon follows the theme (svizzero, grafite, salvia, sabbia). The app switches it once it's off screen. */
-export function nativeIcon(theme) {
-  try { Promise.resolve(plugin('AppIcon')?.setIcon?.({ theme })).catch(() => {}); } catch { /* older app */ }
+/** The launcher icon follows the theme (v49) and the accent picked in Tema (v50, '' = the theme's own). The app
+ * switches it once it's off screen. */
+export function nativeIcon(theme, accent = '') {
+  try { Promise.resolve(plugin('AppIcon')?.setIcon?.({ theme, accent })).catch(() => {}); } catch { /* older app */ }
 }
